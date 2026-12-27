@@ -3,6 +3,7 @@ import '@fontsource/archivo/400.css';
 import '@fontsource/archivo/600.css';
 import '@fontsource/archivo/800.css';
 import './globals.css';
+import { DialogProvider } from '@/components/Dialog';
 import { SessionProvider } from '@/components/Session';
 import ThemeToggle from '@/components/ThemeToggle';
 import { hasSupabase } from '@/lib/env';
@@ -23,7 +24,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <script dangerouslySetInnerHTML={{ __html: "try{document.documentElement.dataset.theme=localStorage.getItem('theme')||'dark'}catch(e){}" }} />
       </head>
       <body>
-        <SessionProvider user={user?.email ?? null} approved={approved}>{children}</SessionProvider>
+        <DialogProvider>
+          <SessionProvider user={user?.email ?? null} approved={approved}>{children}</SessionProvider>
+        </DialogProvider>
         <ThemeToggle />
       </body>
     </html>
