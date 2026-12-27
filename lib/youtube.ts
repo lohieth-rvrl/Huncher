@@ -11,7 +11,7 @@ type GoogleSdk = {
 };
 declare global { interface Window { google?: GoogleSdk } }
 
-const YOUTUBE_SCOPES = 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly';
+const YOUTUBE_SCOPES = 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly';
 
 /** Opens Google's account chooser. The short-lived token stays in memory only. */
 function requestToken(clientId: string, scope: string, hint?: string): Promise<string> {
@@ -23,13 +23,37 @@ function requestToken(clientId: string, scope: string, hint?: string): Promise<s
       scope,
       prompt: 'select_account',
       login_hint: hint,
-      callback: (r) => (r.access_token ? resolve(r.access_token) : reject(new Error(r.error ?? 'Sign-in failed.'))),
-      error_callback: (e) => reject(new Error(e.type === 'popup_closed' ? 'Sign-in window was closed.' : e.type)),
+      callback: (r) => (r.access_token ? resolve(r.access_token) : reject(new Error(
+        r.error === 'access_denied' ? 'Google refused access. Add this account as a test user (see the list below).' : r.error ?? 'Sign-in failed.'))),
+      error_callback: (e) => reject(new Error(
+        e.type === 'popup_closed' ? 'Google\'s window closed before finishing. If it showed an error, check the list below.'
+        : e.type === 'popup_failed_to_open' ? 'Your browser blocked Google\'s window. Allow pop-ups for this site.'
+        : `Google sign-in failed (${e.type}).`)),
     }).requestAccessToken();
   });
 }
 
 export const youtubeToken = (clientId: string, account: string) => requestToken(clientId, YOUTUBE_SCOPES, account);
+
+// Tokens live for an hour. Keeping them in memory avoids a Google window on every page change.
+const tokens = new Map<string, { token: string; expires: number }>();
+export const rememberToken = (channelId: string, token: string) => tokens.set(channelId, { token, expires: Date.now() + 50 * 60_000 });
+export const rememberedToken = (channelId: string) => {
+  const entry = tokens.get(channelId);
+  return entry && entry.expires > Date.now() ? entry.token : null;
+};
+export const forgetTokens = () => tokens.clear();
+
+/** A token that is confirmed to belong to this channel. Call directly from a click. */
+export async function channelToken(clientId: string, channel: Channel): Promise<string> {
+  const cached = rememberedToken(channel.id);
+  if (cached) return cached;
+  const token = await youtubeToken(clientId, channel.account);
+  const actual = await myChannel(token);
+  if (actual.id !== channel.id) throw new Error(`You picked ${actual.name} in Google, not ${channel.name}.`);
+  rememberToken(channel.id, token);
+  return token;
+}
 
 /** Asks only who the person is, to add a Google account to the list. */
 export async function pickAccount(clientId: string): Promise<string> {

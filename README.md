@@ -2,11 +2,12 @@
 
 Connect your Google accounts, add the channels under each, then turn an audio file and an image into a video, let AI write the description, and post it as private or public.
 
-## How to use
-1. **Connect Google account**, then **Add channel** under it (one at a time). Click a channel to choose it.
-2. Add the audio, one image and the song name, then **Create video**.
-3. Preview or download it.
-4. Type a few words, let AI write the description, edit it, pick private or public and post.
+## Pages
+- **Home:** log in with Google, then see your connected channels.
+- **Connect channel:** add channels, one at a time (Google shares one per approval).
+- **Channel:** subscribers, views, last 28 days, latest videos, links to YouTube Studio.
+- **Create video:** audio and one image to video.
+- **Upload:** choose the channel, write the description with AI, post as private or public.
 
 **Stack:** Next.js (App Router) and TypeScript, Supabase (Google sign-in, approved list, saved channels), Vercel, Gemini (AI drafts). Videos are rendered in the browser and stored only there.
 
@@ -33,7 +34,7 @@ With no settings filled in, the app runs in **local mode**: no sign-in, channels
 6. Authentication > URL Configuration: set Site URL to your live address and add `https://YOUR-ADDRESS/auth/callback` to Redirect URLs.
 
 ### 2. Google Cloud (YouTube)
-1. Enable **YouTube Data API v3**.
+1. Enable **YouTube Data API v3** and **YouTube Analytics API** (for the last-28-days figures).
 2. Create an OAuth client of type **Web application**.
 3. Add your live address (and `http://localhost:3000`) to **Authorized JavaScript origins**.
 4. While the consent screen is in Testing, add every Google account you will connect as a test user.

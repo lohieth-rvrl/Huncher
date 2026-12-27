@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { deleteVideo, type SavedVideo } from '@/lib/storage';
 
 function Item({ video, onChange }: { video: SavedVideo; onChange: () => void }) {
@@ -13,6 +14,7 @@ function Item({ video, onChange }: { video: SavedVideo; onChange: () => void }) 
   return (
     <div className="saved">
       <video src={url || undefined} controls preload="metadata" />
+      <Link className="button primary" href={`/post?video=${video.id}`}>Upload to a channel →</Link>
       <a href={url} download={video.name}>Download {video.name}</a>
       <button onClick={async () => { await deleteVideo(video.id); onChange(); }}>Delete</button>
       <div className="hint">Removed after {new Date(video.expires).toLocaleString()}</div>

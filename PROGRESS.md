@@ -12,12 +12,18 @@ A website that turns audio, images and a logo into a music video, drafts the tit
 - Choose a channel, add audio, one image (changeable) and a few words; AI writes the description
 - Create the video and post it as private or public
 - Only the owner uses it
-- Design: one blend of Neo-Brutalism, Retro/Y2K and Cyberpunk
+- Design: Swiss (International Typographic) Style, replacing the earlier blended look
+
+## Page structure (requested 27 December 2026)
+
+Home with login, Connect channel, a dashboard per channel, Create video, Upload (choose the channel there).
+
+Also added: live preview where the title, description and GIF can be dragged and resized; dark theme (default) with a light option; AI errors show Google's reason and fall back to a lighter model.
 
 ## Built (Next.js + TypeScript)
 
 - Google accounts with channels grouped under each
-- Blended design and a four-step screen
+- Swiss-style design and a four-step screen
 
 - Video maker: 16:9 and 9:16, five animations, clip selection, MP4 or WebM
 - Five original built-in GIFs, or upload your own

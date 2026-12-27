@@ -15,7 +15,7 @@ export default function Login() {
   }
   return (
     <main className="center">
-      <div className="window pink plain">
+      <div className="panel">
         <h1 className="small-title">Hunchy POP Studio</h1>
         <p>This studio is for approved members. Sign in with your Google account.</p>
         <button className="primary" onClick={signIn}>Sign in with Google</button>
