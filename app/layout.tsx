@@ -1,8 +1,7 @@
 import type { Metadata } from 'next';
-import '@fontsource/press-start-2p';
-import '@fontsource/vt323';
-import '@fontsource/space-grotesk/500.css';
-import '@fontsource/space-grotesk/700.css';
+import '@fontsource/archivo/400.css';
+import '@fontsource/archivo/600.css';
+import '@fontsource/archivo/800.css';
 import './globals.css';
 
 export const metadata: Metadata = {

@@ -23,8 +23,12 @@ function requestToken(clientId: string, scope: string, hint?: string): Promise<s
       scope,
       prompt: 'select_account',
       login_hint: hint,
-      callback: (r) => (r.access_token ? resolve(r.access_token) : reject(new Error(r.error ?? 'Sign-in failed.'))),
-      error_callback: (e) => reject(new Error(e.type === 'popup_closed' ? 'Sign-in window was closed.' : e.type)),
+      callback: (r) => (r.access_token ? resolve(r.access_token) : reject(new Error(
+        r.error === 'access_denied' ? 'Google refused access. Add this account as a test user (see the list below).' : r.error ?? 'Sign-in failed.'))),
+      error_callback: (e) => reject(new Error(
+        e.type === 'popup_closed' ? 'Google\'s window closed before finishing. If it showed an error, check the list below.'
+        : e.type === 'popup_failed_to_open' ? 'Your browser blocked Google\'s window. Allow pop-ups for this site.'
+        : `Google sign-in failed (${e.type}).`)),
     }).requestAccessToken();
   });
 }

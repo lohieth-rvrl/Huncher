@@ -8,8 +8,6 @@ import { GOOGLE_CLIENT_ID } from '@/lib/env';
 import { listVideos, type SavedVideo } from '@/lib/storage';
 import type { Channel } from '@/lib/youtube';
 
-const TICKER = 'CONNECT ★ CHOOSE A CHANNEL ★ DROP YOUR AUDIO ★ MAKE THE VIDEO ★ POST IT ★ ';
-
 export default function Studio({ signedIn, account }: { signedIn: boolean; account: React.ReactNode }) {
   const [videos, setVideos] = useState<SavedVideo[]>([]);
   const [title, setTitle] = useState('');
@@ -28,21 +26,18 @@ export default function Studio({ signedIn, account }: { signedIn: boolean; accou
 
   return (
     <>
-      <div className="marquee" aria-hidden="true"><div><span>{TICKER.repeat(3)}</span><span>{TICKER.repeat(3)}</span></div></div>
-      <header>
-        <h1 className="glitch" data-text="HUNCHER">HUNCHER</h1>
-        <p className="tag">Hunchy POP Studio</p>
+      <header className="grid">
+        <h1>Huncher.</h1>
+        <p className="lead">Audio and one image in.<br />A video on your channel out.</p>
         <div className="who">{account ?? <span>Local mode: sign-in is not set up</span>}</div>
       </header>
       <main>
         <Channels signedIn={signedIn} clientId={clientId} selected={channel} onSelect={setChannel}
           onClientId={(value) => { setClientId(value); localStorage.setItem('cid', value); }} />
-        <div className="work">
-          <VideoMaker title={title} onTitle={setTitle} channelPicture={channelPicture} onSaved={refresh}>
-            <SavedVideos videos={videos} onChange={refresh} />
-          </VideoMaker>
-          <PostPanel clientId={clientId} channel={channel} videos={videos} songName={title} />
-        </div>
+        <VideoMaker title={title} onTitle={setTitle} channelPicture={channelPicture} onSaved={refresh}>
+          <SavedVideos videos={videos} onChange={refresh} />
+        </VideoMaker>
+        <PostPanel clientId={clientId} channel={channel} videos={videos} songName={title} />
       </main>
     </>
   );

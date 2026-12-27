@@ -1,7 +1,7 @@
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 import Script from 'next/script';
-import Window from './Window';
+import Section from './Section';
 import { loadLibrary, removeAccount, removeChannel, saveAccount, saveChannel } from '@/lib/channels';
 import { GOOGLE_CLIENT_ID } from '@/lib/env';
 import { myChannel, pickAccount, youtubeToken, type Channel } from '@/lib/youtube';
@@ -19,6 +19,8 @@ export default function Channels({ signedIn, clientId, onClientId, selected, onS
   const [channels, setChannels] = useState<Channel[]>([]);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [origin, setOrigin] = useState('');
+  useEffect(() => setOrigin(window.location.origin), []);
 
   const reload = useCallback(async (selectId?: string) => {
     const data = await loadLibrary(signedIn);
@@ -64,7 +66,7 @@ export default function Channels({ signedIn, clientId, onClientId, selected, onS
   });
 
   return (
-    <Window title="Accounts & channels" step={1} tone="cyan">
+    <Section title="Accounts and channels" step={1}>
       <Script src="https://accounts.google.com/gsi/client" strategy="afterInteractive" />
       {!GOOGLE_CLIENT_ID && (
         <label>Google Client ID
@@ -100,6 +102,15 @@ export default function Channels({ signedIn, clientId, onClientId, selected, onS
       </div>
       {accounts.length > 0 && <p className="hint">Add channels one at a time: choose the account, then the channel in Google&apos;s window.</p>}
       <p role="status">{message}</p>
-    </Window>
+      <details>
+        <summary>Can&apos;t connect another account?</summary>
+        <ol>
+          <li>In Google Cloud, open the OAuth consent screen (Audience) and add <strong>every</strong> Gmail address you want to connect under Test users.</li>
+          <li>Under your OAuth client, add exactly <code>{origin}</code> to Authorized JavaScript origins. Changes can take a few minutes.</li>
+          <li>Allow pop-ups for this site.</li>
+          <li>In Google&apos;s window, pick &quot;Use another account&quot; if the address is not listed.</li>
+        </ol>
+      </details>
+    </Section>
   );
 }

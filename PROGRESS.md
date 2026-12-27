@@ -12,12 +12,12 @@ A website that turns audio, images and a logo into a music video, drafts the tit
 - Choose a channel, add audio, one image (changeable) and a few words; AI writes the description
 - Create the video and post it as private or public
 - Only the owner uses it
-- Design: one blend of Neo-Brutalism, Retro/Y2K and Cyberpunk
+- Design: Swiss (International Typographic) Style, replacing the earlier blended look
 
 ## Built (Next.js + TypeScript)
 
 - Google accounts with channels grouped under each
-- Blended design and a four-step screen
+- Swiss-style design and a four-step screen
 
 - Video maker: 16:9 and 9:16, five animations, clip selection, MP4 or WebM
 - Five original built-in GIFs, or upload your own

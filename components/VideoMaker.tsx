@@ -5,7 +5,7 @@ import { drawFrame, STYLES, type Style } from '@/lib/draw';
 import { loadGif, loadImage, loadVisual, type Visual } from '@/lib/media';
 import { recordVideo } from '@/lib/record';
 import { saveVideo } from '@/lib/storage';
-import Window from './Window';
+import Section from './Section';
 
 const LIBRARY = ['notes', 'equalizer', 'vinyl', 'heart', 'bell'];
 
@@ -23,7 +23,7 @@ export default function VideoMaker({ title, onTitle, channelPicture, onSaved, ch
   const [subtitle, setSubtitle] = useState('Ringtone');
   const [shape, setShape] = useState('1920x1080');
   const [style, setStyle] = useState<Style>('ring');
-  const [color, setColor] = useState('#39ff14');
+  const [color, setColor] = useState('#e30613');
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState('');
@@ -94,8 +94,8 @@ export default function VideoMaker({ title, onTitle, channelPicture, onSaved, ch
   }
 
   return (
-    <div className="pair">
-      <Window title="Audio & image" step={2} tone="yellow">
+    <>
+      <Section title="Audio and image" step={2}>
         <form onSubmit={create}>
           <label>Audio<input type="file" name="audio" accept="audio/*" /></label>
           <label>Image (choose again to change it)<input type="file" name="background" accept="image/*,video/*" /></label>
@@ -138,16 +138,16 @@ export default function VideoMaker({ title, onTitle, channelPicture, onSaved, ch
             <label className="check"><input type="checkbox" name="enhance" defaultChecked />Enhance audio</label>
             <label className="check"><input type="checkbox" name="fade" defaultChecked />Fade in and out</label>
           </details>
-          <button className="primary" disabled={busy}>{busy ? 'Recording…' : '▶ Create video'}</button>
+          <button className="primary" disabled={busy}>{busy ? 'Recording…' : 'Create video →'}</button>
           {busy && <button type="button" onClick={() => abort.current?.abort()}>Cancel</button>}
           {busy && <progress value={progress} />}
           <p role="status">{message}</p>
         </form>
-      </Window>
-      <Window title="Preview" step={3} tone="pink">
+      </Section>
+      <Section title="Preview" step={3}>
         <div className="screen"><canvas ref={canvas} width={width} height={height} aria-label="Video preview" /></div>
         {children}
-      </Window>
-    </div>
+      </Section>
+    </>
   );
 }

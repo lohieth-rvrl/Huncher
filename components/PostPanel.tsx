@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import Window from './Window';
+import Section from './Section';
 import type { SavedVideo } from '@/lib/storage';
 import { LANGUAGES, templateDraft, type Language } from '@/lib/templates';
 import { myChannel, upload, youtubeToken, type Channel, type Metadata } from '@/lib/youtube';
@@ -66,9 +66,9 @@ export default function PostPanel({ clientId, channel, videos, songName }: Props
   });
 
   return (
-    <Window title="Describe & post" step={4} tone="lime">
+    <Section title="Describe and post" step={4}>
       <p className="target">Posting to: <strong>{channel ? `${channel.name} (${channel.account})` : 'no channel chosen'}</strong></p>
-      <div className="pair even">
+      <div className="pair">
         <div>
           <label>A few words about this audio
             <textarea rows={3} maxLength={600} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. soft flute love theme, good for a morning alarm" />
@@ -78,7 +78,7 @@ export default function PostPanel({ clientId, channel, videos, songName }: Props
               {LANGUAGES.map((l) => <option key={l}>{l}</option>)}
             </select>
           </label>
-          <button onClick={write} disabled={busy}>✦ Write description with AI</button>
+          <button onClick={write} disabled={busy}>Write description with AI</button>
           <label>Video to post
             <select value={video?.id ?? ''} onChange={(e) => setVideoId(Number(e.target.value))}>
               {videos.length === 0 && <option value="">None yet</option>}
@@ -101,10 +101,10 @@ export default function PostPanel({ clientId, channel, videos, songName }: Props
         ))}
       </fieldset>
       <label className="check"><input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} />I have the rights to this audio and artwork</label>
-      <button className="primary" onClick={post} disabled={busy}>⬆ Post to YouTube</button>
+      <button className="primary" onClick={post} disabled={busy}>Post to YouTube →</button>
       {progress > 0 && <progress value={progress} />}
       <p role="status">{message}</p>
       <p className="hint">YouTube keeps uploads private until your Google project passes its API audit.</p>
-    </Window>
+    </Section>
   );
 }
