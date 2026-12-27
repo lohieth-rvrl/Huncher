@@ -5,6 +5,7 @@ import { drawFrame, STYLES, type Style } from '@/lib/draw';
 import { loadGif, loadImage, loadVisual, type Visual } from '@/lib/media';
 import { recordVideo } from '@/lib/record';
 import { saveVideo } from '@/lib/storage';
+import Window from './Window';
 
 const LIBRARY = ['notes', 'equalizer', 'vinyl', 'heart', 'bell'];
 
@@ -22,7 +23,7 @@ export default function VideoMaker({ title, onTitle, channelPicture, onSaved, ch
   const [subtitle, setSubtitle] = useState('Ringtone');
   const [shape, setShape] = useState('1920x1080');
   const [style, setStyle] = useState<Style>('ring');
-  const [color, setColor] = useState('#ffe9b0');
+  const [color, setColor] = useState('#39ff14');
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState('');
@@ -93,56 +94,60 @@ export default function VideoMaker({ title, onTitle, channelPicture, onSaved, ch
   }
 
   return (
-    <>
-      <form className="card" onSubmit={create}>
-        <h2>Video</h2>
-        <label>Audio<input type="file" name="audio" accept="audio/*" /></label>
-        <label>Background image or video<input type="file" name="background" accept="image/*,video/*" /></label>
-        <label>Logo (optional, otherwise the channel picture)<input type="file" name="logo" accept="image/*" /></label>
-        <div className="row">
-          <label>Built-in GIF
-            <select name="library" defaultValue="">
-              <option value="">None</option>
-              {LIBRARY.map((n) => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </label>
-          <label>Or your GIF<input type="file" name="gif" accept="image/gif" /></label>
-        </div>
-        <label>Title<input value={title} maxLength={80} onChange={(e) => onTitle(e.target.value)} /></label>
-        <label>Second line<input value={subtitle} maxLength={80} onChange={(e) => setSubtitle(e.target.value)} /></label>
-        <div className="row">
-          <label>Shape
-            <select value={shape} onChange={(e) => setShape(e.target.value)}>
-              <option value="1920x1080">Horizontal 16:9</option>
-              <option value="1080x1920">Vertical 9:16</option>
-            </select>
-          </label>
-          <label>Animation
-            <select value={style} onChange={(e) => setStyle(e.target.value as Style)}>
-              {STYLES.map((s) => <option key={s}>{s}</option>)}
-            </select>
-          </label>
-          <label>Animation colour<input type="color" value={color} onChange={(e) => setColor(e.target.value)} /></label>
-          <label>Keep video for
-            <select name="keep" defaultValue="24">
-              <option value="1">1 hour</option><option value="24">1 day</option><option value="168">7 days</option>
-            </select>
-          </label>
-          <label>Start (seconds)<input type="number" name="start" defaultValue={0} min={0} step="0.1" /></label>
-          <label>Length (0 = full)<input type="number" name="length" defaultValue={0} min={0} step="0.1" /></label>
-        </div>
-        <label>Image sharpening<input type="range" name="sharpness" min={0} max={100} defaultValue={30} /></label>
-        <label><input type="checkbox" name="enhance" defaultChecked />Enhance audio</label>
-        <label><input type="checkbox" name="fade" defaultChecked />Fade in and out</label>
-        <button className="primary" disabled={busy}>{busy ? 'Working…' : 'Create video'}</button>
-        {busy && <button type="button" onClick={() => abort.current?.abort()}>Cancel</button>}
-        {busy && <progress value={progress} />}
-        <p role="status">{message}</p>
-      </form>
-      <div className="column">
-        <div className="card"><canvas ref={canvas} width={width} height={height} aria-label="Video preview" /></div>
+    <div className="pair">
+      <Window title="Audio & image" step={2} tone="yellow">
+        <form onSubmit={create}>
+          <label>Audio<input type="file" name="audio" accept="audio/*" /></label>
+          <label>Image (choose again to change it)<input type="file" name="background" accept="image/*,video/*" /></label>
+          <label>Song name<input value={title} maxLength={80} onChange={(e) => onTitle(e.target.value)} /></label>
+          <label>Second line on the video<input value={subtitle} maxLength={80} onChange={(e) => setSubtitle(e.target.value)} /></label>
+          <div className="row">
+            <label>Shape
+              <select value={shape} onChange={(e) => setShape(e.target.value)}>
+                <option value="1920x1080">Horizontal 16:9</option>
+                <option value="1080x1920">Vertical 9:16</option>
+              </select>
+            </label>
+            <label>Animation
+              <select value={style} onChange={(e) => setStyle(e.target.value as Style)}>
+                {STYLES.map((s) => <option key={s}>{s}</option>)}
+              </select>
+            </label>
+          </div>
+          <details>
+            <summary>More options</summary>
+            <label>Logo (otherwise the channel picture)<input type="file" name="logo" accept="image/*" /></label>
+            <div className="row">
+              <label>Built-in GIF
+                <select name="library" defaultValue="">
+                  <option value="">None</option>
+                  {LIBRARY.map((n) => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+              <label>Or your GIF<input type="file" name="gif" accept="image/gif" /></label>
+              <label>Animation colour<input type="color" value={color} onChange={(e) => setColor(e.target.value)} /></label>
+              <label>Keep video for
+                <select name="keep" defaultValue="24">
+                  <option value="1">1 hour</option><option value="24">1 day</option><option value="168">7 days</option>
+                </select>
+              </label>
+              <label>Start (seconds)<input type="number" name="start" defaultValue={0} min={0} step="0.1" /></label>
+              <label>Length (0 = full)<input type="number" name="length" defaultValue={0} min={0} step="0.1" /></label>
+            </div>
+            <label>Image sharpening<input type="range" name="sharpness" min={0} max={100} defaultValue={30} /></label>
+            <label className="check"><input type="checkbox" name="enhance" defaultChecked />Enhance audio</label>
+            <label className="check"><input type="checkbox" name="fade" defaultChecked />Fade in and out</label>
+          </details>
+          <button className="primary" disabled={busy}>{busy ? 'Recording…' : '▶ Create video'}</button>
+          {busy && <button type="button" onClick={() => abort.current?.abort()}>Cancel</button>}
+          {busy && <progress value={progress} />}
+          <p role="status">{message}</p>
+        </form>
+      </Window>
+      <Window title="Preview" step={3} tone="pink">
+        <div className="screen"><canvas ref={canvas} width={width} height={height} aria-label="Video preview" /></div>
         {children}
-      </div>
-    </>
+      </Window>
+    </div>
   );
 }

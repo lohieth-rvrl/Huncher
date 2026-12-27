@@ -9,11 +9,11 @@ const words: Record<Language, [string, string, string]> = {
   Tamil: ['ரிங்டோன்', 'இதை உங்கள் ரிங்டோன் அல்லது அலாரமாக பயன்படுத்துங்கள்.', 'மேலும் பார்க்க லைக் செய்து சப்ஸ்கிரைப் செய்யுங்கள்.'],
 };
 
-export function templateDraft(name: string, channel: string, language: Language): Draft {
+export function templateDraft(name: string, channel: string, language: Language, notes = ''): Draft {
   const [ringtone, use, like] = words[language];
   return {
     title: [`${name} ${ringtone}`, channel].filter(Boolean).join(' | ').slice(0, 100),
-    description: `${name} ${ringtone}\n\n${use}\n${like}\n${channel}`.trim(),
+    description: [`${name} ${ringtone}`, notes, `${use}\n${like}`, channel].filter(Boolean).join('\n\n'),
     tags: [name, `${name} ringtone`, 'ringtone', 'bgm', channel].filter(Boolean).join(', '),
   };
 }

@@ -4,9 +4,20 @@ Updated 27 December 2026
 
 ## Goal
 
-A website that turns audio, images and a logo into a music video, drafts the title and description, and posts it to a chosen YouTube channel. It starts with the owner and a small group.
+A website that turns audio, images and a logo into a music video, drafts the title and description, and posts it to a chosen YouTube channel. It is for the owner only.
+
+## Requirements (from the owner, 27 December 2026)
+
+- Connect several Google accounts; add channels under each and list them
+- Choose a channel, add audio, one image (changeable) and a few words; AI writes the description
+- Create the video and post it as private or public
+- Only the owner uses it
+- Design: one blend of Neo-Brutalism, Retro/Y2K and Cyberpunk
 
 ## Built (Next.js + TypeScript)
+
+- Google accounts with channels grouped under each
+- Blended design and a four-step screen
 
 - Video maker: 16:9 and 9:16, five animations, clip selection, MP4 or WebM
 - Five original built-in GIFs, or upload your own

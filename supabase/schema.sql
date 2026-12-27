@@ -15,7 +15,17 @@ create table if not exists public.channels (
   primary key (user_id, channel_id)
 );
 
+-- Google accounts you connected; each channel is filed under one of them.
+create table if not exists public.google_accounts (
+  user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  email text not null check (char_length(email) <= 320),
+  created_at timestamptz not null default now(),
+  primary key (user_id, email)
+);
+alter table public.channels add column if not exists account_email text not null default '';
+
 alter table public.allowed_emails enable row level security;
+alter table public.google_accounts enable row level security;
 alter table public.channels enable row level security;
 
 -- A signed-in Google user can see only their own approval row. Nobody can edit the list from the app.
@@ -25,5 +35,10 @@ create policy "read own approval" on public.allowed_emails for select to authent
 
 drop policy if exists "own channels while approved" on public.channels;
 create policy "own channels while approved" on public.channels for all to authenticated
+  using (user_id = auth.uid() and exists (select 1 from public.allowed_emails))
+  with check (user_id = auth.uid() and exists (select 1 from public.allowed_emails));
+
+drop policy if exists "own accounts while approved" on public.google_accounts;
+create policy "own accounts while approved" on public.google_accounts for all to authenticated
   using (user_id = auth.uid() and exists (select 1 from public.allowed_emails))
   with check (user_id = auth.uid() and exists (select 1 from public.allowed_emails));

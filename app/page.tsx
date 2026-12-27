@@ -13,8 +13,8 @@ export default async function Home() {
   if (!approved) {
     return (
       <main className="center">
-        <div className="card">
-          <h1>Not approved yet</h1>
+        <div className="window pink plain">
+          <h1 className="small-title">Not approved yet</h1>
           <p>{user.email} is not on the approved list. Ask the owner to add it.</p>
           <SignOut />
         </div>

@@ -1,32 +1,46 @@
-export type Channel = { id: string; name: string; picture: string };
-export type Metadata = { title: string; description: string; tags: string; visibility: 'private' | 'unlisted' | 'public' };
+export type Channel = { id: string; name: string; picture: string; account: string };
+export type Metadata = { title: string; description: string; tags: string; visibility: 'private' | 'public' };
 
 type TokenClient = { requestAccessToken: () => void };
 type GoogleSdk = {
   accounts: { oauth2: { initTokenClient: (config: {
-    client_id: string; scope: string; prompt: string;
+    client_id: string; scope: string; prompt: string; login_hint?: string;
     callback: (r: { access_token?: string; error?: string }) => void;
     error_callback: (e: { type: string }) => void;
   }) => TokenClient } };
 };
 declare global { interface Window { google?: GoogleSdk } }
 
+const YOUTUBE_SCOPES = 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly';
+
 /** Opens Google's account chooser. The short-lived token stays in memory only. */
-export function getToken(clientId: string): Promise<string> {
+function requestToken(clientId: string, scope: string, hint?: string): Promise<string> {
   return new Promise((resolve, reject) => {
     if (!clientId) return reject(new Error('Add your Google Client ID first.'));
     if (!window.google) return reject(new Error('Google sign-in has not loaded yet. Try again.'));
     window.google.accounts.oauth2.initTokenClient({
       client_id: clientId,
+      scope,
       prompt: 'select_account',
-      scope: 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly',
+      login_hint: hint,
       callback: (r) => (r.access_token ? resolve(r.access_token) : reject(new Error(r.error ?? 'Sign-in failed.'))),
       error_callback: (e) => reject(new Error(e.type === 'popup_closed' ? 'Sign-in window was closed.' : e.type)),
     }).requestAccessToken();
   });
 }
 
-export async function myChannel(token: string): Promise<Channel> {
+export const youtubeToken = (clientId: string, account: string) => requestToken(clientId, YOUTUBE_SCOPES, account);
+
+/** Asks only who the person is, to add a Google account to the list. */
+export async function pickAccount(clientId: string): Promise<string> {
+  const token = await requestToken(clientId, 'openid email');
+  const response = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers: { Authorization: `Bearer ${token}` } });
+  const data = await response.json();
+  if (!response.ok || !data.email) throw new Error('Google did not share the account email.');
+  return String(data.email).toLowerCase();
+}
+
+export async function myChannel(token: string): Promise<Omit<Channel, 'account'>> {
   const response = await fetch('https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true', {
     headers: { Authorization: `Bearer ${token}` },
   });

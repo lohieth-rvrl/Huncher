@@ -22,8 +22,8 @@ function Item({ video, onChange }: { video: SavedVideo; onChange: () => void }) 
 
 export default function SavedVideos({ videos, onChange }: { videos: SavedVideo[]; onChange: () => void }) {
   return (
-    <div className="card">
-      <h2>Saved videos</h2>
+    <div>
+      <h3>Saved videos</h3>
       {videos.length === 0 && <p className="hint">Nothing yet. Videos are stored only in this browser.</p>}
       {videos.map((v) => <Item key={v.id} video={v} onChange={onChange} />)}
     </div>
