@@ -3,7 +3,19 @@ import type { Gif, Visual } from './media';
 export const STYLES = ['ring', 'bars', 'wave', 'mirror', 'particles'] as const;
 export type Style = (typeof STYLES)[number];
 
+/** x and y are the centre of an item as fractions of the frame; size is a multiplier. */
+export type Place = { x: number; y: number; size: number };
+export type Item = 'title' | 'subtitle' | 'gif';
+export type Layout = Record<Item, Place>;
+export type Box = { x: number; y: number; w: number; h: number };
+export const DEFAULT_LAYOUT: Layout = {
+  title: { x: 0.5, y: 0.8, size: 1 },
+  subtitle: { x: 0.5, y: 0.89, size: 1 },
+  gif: { x: 0.86, y: 0.2, size: 1 },
+};
+
 export type Scene = {
+  layout: Layout;
   background: Visual | null;
   logo: Visual | null;
   gif: Gif | null;
@@ -22,6 +34,7 @@ function cover(g: CanvasRenderingContext2D, m: Visual, w: number, h: number) {
 
 /** Draws one frame. `levels` are frequency values 0-255, `t` is seconds into the clip. */
 export function drawFrame(g: CanvasRenderingContext2D, scene: Scene, levels: Uint8Array, t: number) {
+  const boxes: Partial<Record<Item, Box>> = {};
   const W = g.canvas.width, H = g.canvas.height;
   const R = Math.min(W, H) * 0.17, cx = W / 2, cy = H * 0.42;
   const level = (i: number) => (levels[i] ?? 0) / 255;
@@ -85,17 +98,49 @@ export function drawFrame(g: CanvasRenderingContext2D, scene: Scene, levels: Uin
   if (scene.gif) {
     const at = t % scene.gif.total;
     const frame = scene.gif.frames.find((f) => f.end > at) ?? scene.gif.frames[0];
-    const s = R * 1.2;
-    g.drawImage(frame.image, W - s - 40, 40, s, (s * frame.image.displayHeight) / frame.image.displayWidth);
+    const place = scene.layout.gif;
+    const w = R * 1.2 * place.size;
+    const h = (w * frame.image.displayHeight) / frame.image.displayWidth;
+    boxes.gif = { x: place.x * W - w / 2, y: place.y * H - h / 2, w, h };
+    g.drawImage(frame.image, boxes.gif.x, boxes.gif.y, w, h);
   }
 
   g.fillStyle = '#fff';
   g.textAlign = 'center';
+  g.textBaseline = 'middle';
   g.shadowColor = 'rgba(0,0,0,.7)';
   g.shadowBlur = 12;
-  g.font = `800 ${W * 0.055}px system-ui`;
-  g.fillText(scene.title, cx, H * 0.82, W * 0.9);
-  g.font = `500 ${W * 0.035}px system-ui`;
-  g.fillText(scene.subtitle, cx, H * 0.82 + W * 0.055, W * 0.9);
+  const short = Math.min(W, H);
+  const text = (item: 'title' | 'subtitle', value: string, weight: number, base: number) => {
+    if (!value.trim()) return;
+    const place = scene.layout[item];
+    const px = base * short * place.size;
+    g.font = `${weight} ${px}px system-ui`;
+    const lines = wrap(g, value, W * 0.9);
+    const w = Math.max(...lines.map((line) => g.measureText(line).width));
+    const h = lines.length * px * 1.2;
+    lines.forEach((line, i) => g.fillText(line, place.x * W, place.y * H - h / 2 + px * 0.6 + i * px * 1.2, W * 0.95));
+    boxes[item] = { x: place.x * W - w / 2, y: place.y * H - h / 2, w, h };
+  };
+  text('title', scene.title, 800, 0.09);
+  text('subtitle', scene.subtitle, 500, 0.055);
   g.shadowBlur = 0;
+  return boxes;
+}
+
+/** Splits text into lines that fit, keeping the writer's own line breaks. */
+function wrap(g: CanvasRenderingContext2D, value: string, max: number): string[] {
+  const lines: string[] = [];
+  for (const paragraph of value.split('\n')) {
+    let line = '';
+    for (const word of paragraph.split(' ')) {
+      const next = line ? `${line} ${word}` : word;
+      if (line && g.measureText(next).width > max) {
+        lines.push(line);
+        line = word;
+      } else line = next;
+    }
+    lines.push(line);
+  }
+  return lines.slice(0, 6);
 }

@@ -1,14 +1,16 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import Section from './Section';
 import { prepareAudio } from '@/lib/audio';
-import { drawFrame, STYLES, type Style } from '@/lib/draw';
-import { loadGif, loadImage, loadVisual, type Visual } from '@/lib/media';
+import { DEFAULT_LAYOUT, drawFrame, STYLES, type Box, type Item, type Layout, type Scene, type Style } from '@/lib/draw';
+import { loadGif, loadImage, loadVisual, type Gif, type Visual } from '@/lib/media';
 import { recordVideo } from '@/lib/record';
 import { saveVideo } from '@/lib/storage';
-import Section from './Section';
 import type { Channel } from '@/lib/youtube';
 
 const LIBRARY = ['notes', 'equalizer', 'vinyl', 'heart', 'bell'];
+const ITEMS: [Item, string][] = [['title', 'Title'], ['subtitle', 'Description'], ['gif', 'GIF']];
+const clamp = (n: number) => Math.min(1, Math.max(0, n));
 
 type Props = {
   title: string;
@@ -21,36 +23,135 @@ type Props = {
 export default function VideoMaker({ title, onTitle, channels, onSaved, children }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const abort = useRef<AbortController | null>(null);
+  const boxes = useRef<Partial<Record<Item, Box>>>({});
+  const drag = useRef<{ item: Item; dx: number; dy: number } | null>(null);
   const [subtitle, setSubtitle] = useState('Ringtone');
   const [shape, setShape] = useState('1920x1080');
   const [style, setStyle] = useState<Style>('ring');
   const [color, setColor] = useState('#e30613');
+  const [sharpness, setSharpness] = useState(30);
+  const [bgFile, setBgFile] = useState<File | null>(null);
+  const [logoFile, setLogoFile] = useState<File | null>(null);
+  const [picture, setPicture] = useState('');
+  const [gifFile, setGifFile] = useState<File | null>(null);
+  const [library, setLibrary] = useState('');
+  const [background, setBackground] = useState<Visual | null>(null);
+  const [logo, setLogo] = useState<Visual | null>(null);
+  const [gif, setGif] = useState<Gif | null>(null);
+  const [layout, setLayout] = useState<Layout>(DEFAULT_LAYOUT);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState('');
   const [width, height] = shape.split('x').map(Number);
 
+  // The scene is read through a ref so that dragging is smooth, also while the preview animates.
+  const scene: Scene = { layout, background, logo, gif, title: title || 'Your title', subtitle, style, color };
+  const latest = useRef(scene);
+  latest.current = scene;
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('layout') || 'null');
+      if (saved?.title && saved.subtitle && saved.gif) setLayout(saved);
+    } catch { /* keep the default positions */ }
+  }, []);
+
+  function change(item: Item, patch: Partial<Layout[Item]>) {
+    setLayout((old) => {
+      const next = { ...old, [item]: { ...old[item], ...patch } };
+      localStorage.setItem('layout', JSON.stringify(next));
+      return next;
+    });
+  }
+
+  // Load chosen files as soon as they are picked, so the preview shows them.
+  useEffect(() => {
+    let live = true;
+    let video: HTMLVideoElement | null = null;
+    if (!bgFile) return setBackground(null);
+    loadVisual(bgFile, sharpness / 100)
+      .then((visual) => {
+        if (visual instanceof HTMLVideoElement) video = visual;
+        if (live) setBackground(visual);
+        else video?.pause();
+      })
+      .catch(() => live && setMessage('That image or video could not be opened.'));
+    return () => { live = false; video?.pause(); };
+  }, [bgFile, sharpness]);
+
+  useEffect(() => {
+    let live = true;
+    const load = logoFile
+      ? loadVisual(logoFile, sharpness / 100)
+      : picture
+        ? fetch(picture).then((r) => r.blob()).then((b) => loadImage(URL.createObjectURL(b)))
+        : Promise.resolve(null);
+    load.then((visual) => live && setLogo(visual)).catch(() => live && setLogo(null));
+    return () => { live = false; };
+  }, [logoFile, picture, sharpness]);
+
+  useEffect(() => {
+    let live = true;
+    const load = async () => {
+      const data = gifFile ? await gifFile.arrayBuffer() : library ? await (await fetch(`/gifs/${library}.gif`)).arrayBuffer() : null;
+      const next = data ? await loadGif(data) : null;
+      if (!live) return;
+      setGif(next);
+      if (data && !next) setMessage('This browser cannot animate GIFs. Use Chrome on a computer.');
+    };
+    load().catch(() => live && setMessage('That GIF could not be opened.'));
+    return () => { live = false; };
+  }, [gifFile, library]);
+
+  // Animated preview with stand-in sound levels.
   useEffect(() => {
     const g = canvas.current?.getContext('2d');
     if (!g || busy) return;
-    const levels = new Uint8Array(256).map((_, i) => 90 + 80 * Math.sin(i / 3));
-    drawFrame(g, { background: null, logo: null, gif: null, title: title || 'Your title', subtitle, style, color }, levels, 1);
-  }, [title, subtitle, style, color, shape, busy]);
+    const levels = new Uint8Array(256);
+    let frame = 0;
+    const paint = (ms: number) => {
+      const t = ms / 1000;
+      for (let i = 0; i < levels.length; i++) levels[i] = 90 + 80 * Math.sin(i / 3 + t * 2);
+      boxes.current = drawFrame(g, latest.current, levels, t);
+      frame = requestAnimationFrame(paint);
+    };
+    frame = requestAnimationFrame(paint);
+    return () => cancelAnimationFrame(frame);
+  }, [busy, shape]);
+
+  const point = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return { x: (event.clientX - rect.left) / rect.width, y: (event.clientY - rect.top) / rect.height };
+  };
+
+  function grab(event: React.PointerEvent<HTMLCanvasElement>) {
+    if (busy) return;
+    const p = point(event);
+    const x = p.x * width, y = p.y * height, pad = 20;
+    const item = (['gif', 'subtitle', 'title'] as Item[]).find((name) => {
+      const b = boxes.current[name];
+      return b && x >= b.x - pad && x <= b.x + b.w + pad && y >= b.y - pad && y <= b.y + b.h + pad;
+    });
+    if (!item) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = { item, dx: layout[item].x - p.x, dy: layout[item].y - p.y };
+  }
+
+  function move(event: React.PointerEvent<HTMLCanvasElement>) {
+    if (!drag.current) return;
+    const p = point(event);
+    change(drag.current.item, { x: clamp(p.x + drag.current.dx), y: clamp(p.y + drag.current.dy) });
+  }
 
   async function create(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
-    const file = (name: string) => {
-      const value = form.get(name);
-      return value instanceof File && value.size > 0 ? value : null;
-    };
-    const audioFile = file('audio');
-    if (!audioFile) return setMessage('Choose an audio file first.');
+    const audioFile = form.get('audio');
+    if (!(audioFile instanceof File) || audioFile.size === 0) return setMessage('Choose an audio file first.');
     setBusy(true);
     setProgress(0);
-    setMessage('Preparing audio and images…');
+    setMessage('Preparing audio…');
     abort.current = new AbortController();
-    let background: Visual | null = null;
     try {
       const audio = await prepareAudio(audioFile, {
         start: Number(form.get('start')),
@@ -58,40 +159,23 @@ export default function VideoMaker({ title, onTitle, channels, onSaved, children
         enhance: form.has('enhance'),
         fade: form.has('fade'),
       });
-      const sharpness = Number(form.get('sharpness')) / 100;
-      const bgFile = file('background');
-      background = bgFile ? await loadVisual(bgFile, sharpness) : null;
-      const logoFile = file('logo');
-      let logo: Visual | null = logoFile ? await loadVisual(logoFile, sharpness) : null;
-      const picture = String(form.get('channelLogo') ?? '');
-      if (!logo && picture) {
-        logo = await fetch(picture)
-          .then((r) => r.blob())
-          .then((b) => loadImage(URL.createObjectURL(b)))
-          .catch(() => null);
-      }
-      const own = file('gif');
-      const choice = String(form.get('library'));
-      const gifData = own ? await own.arrayBuffer() : choice ? await (await fetch(`/gifs/${choice}.gif`)).arrayBuffer() : null;
-      const gif = gifData ? await loadGif(gifData) : null;
-
+      if (background instanceof HTMLVideoElement) background.currentTime = 0;
       setMessage('Recording. Keep this tab open and visible.');
       const { blob, extension } = await recordVideo(
         canvas.current!, audio,
-        { background, logo, gif, title, subtitle, style, color },
+        { ...latest.current, title },
         (seconds) => setProgress(seconds / audio.duration),
         abort.current.signal,
       );
       const name = (title.trim() || 'video').replace(/[\\/:*?"<>|]+/g, ' ');
       const hours = Number(form.get('keep'));
       const id = Date.now();
-      await saveVideo({ id, name: `${name}.${extension}`, blob, expires: Date.now() + hours * 3_600_000 });
+      await saveVideo({ id, name: `${name}.${extension}`, blob, expires: id + hours * 3_600_000 });
       onSaved(id);
       setMessage('Done. Your video is under Saved videos.');
     } catch (error) {
       setMessage(`Could not create the video: ${error instanceof Error ? error.message : 'unknown error'}`);
     } finally {
-      if (background instanceof HTMLVideoElement) background.pause();
       setBusy(false);
     }
   }
@@ -99,11 +183,11 @@ export default function VideoMaker({ title, onTitle, channels, onSaved, children
   return (
     <>
       <Section title="Audio and image" step={1}>
-        <form onSubmit={create}>
+        <form id="maker" onSubmit={create}>
           <label>Audio<input type="file" name="audio" accept="audio/*" /></label>
-          <label>Image (choose again to change it)<input type="file" name="background" accept="image/*,video/*" /></label>
-          <label>Song name<input value={title} maxLength={80} onChange={(e) => onTitle(e.target.value)} /></label>
-          <label>Second line on the video<input value={subtitle} maxLength={80} onChange={(e) => setSubtitle(e.target.value)} /></label>
+          <label>Image (choose again to change it)<input type="file" accept="image/*,video/*" onChange={(e) => setBgFile(e.target.files?.[0] ?? null)} /></label>
+          <label>Title on the video<input value={title} maxLength={80} onChange={(e) => onTitle(e.target.value)} /></label>
+          <label>Description on the video<textarea rows={2} maxLength={200} value={subtitle} onChange={(e) => setSubtitle(e.target.value)} /></label>
           <div className="row">
             <label>Shape
               <select value={shape} onChange={(e) => setShape(e.target.value)}>
@@ -116,45 +200,60 @@ export default function VideoMaker({ title, onTitle, channels, onSaved, children
                 {STYLES.map((s) => <option key={s}>{s}</option>)}
               </select>
             </label>
+            <label>Built-in GIF
+              <select value={library} onChange={(e) => setLibrary(e.target.value)}>
+                <option value="">None</option>
+                {LIBRARY.map((n) => <option key={n} value={n}>{n}</option>)}
+              </select>
+            </label>
+            <label>Or your GIF<input type="file" accept="image/gif" onChange={(e) => setGifFile(e.target.files?.[0] ?? null)} /></label>
           </div>
           <details>
             <summary>More options</summary>
-            <label>Logo<input type="file" name="logo" accept="image/*" /></label>
-            <label>Or use a channel picture
-              <select name="channelLogo" defaultValue="">
-                <option value="">None</option>
-                {channels.map((c) => <option key={c.id} value={c.picture}>{c.name}</option>)}
-              </select>
-            </label>
+            <label>Logo<input type="file" accept="image/*" onChange={(e) => setLogoFile(e.target.files?.[0] ?? null)} /></label>
             <div className="row">
-              <label>Built-in GIF
-                <select name="library" defaultValue="">
+              <label>Or use a channel picture
+                <select value={picture} onChange={(e) => setPicture(e.target.value)}>
                   <option value="">None</option>
-                  {LIBRARY.map((n) => <option key={n} value={n}>{n}</option>)}
+                  {channels.map((c) => <option key={c.id} value={c.picture}>{c.name}</option>)}
                 </select>
               </label>
-              <label>Or your GIF<input type="file" name="gif" accept="image/gif" /></label>
               <label>Animation colour<input type="color" value={color} onChange={(e) => setColor(e.target.value)} /></label>
               <label>Keep video for
                 <select name="keep" defaultValue="24">
                   <option value="1">1 hour</option><option value="24">1 day</option><option value="168">7 days</option>
                 </select>
               </label>
+              <label>Image sharpening<input type="range" min={0} max={100} value={sharpness} onChange={(e) => setSharpness(Number(e.target.value))} /></label>
               <label>Start (seconds)<input type="number" name="start" defaultValue={0} min={0} step="0.1" /></label>
               <label>Length (0 = full)<input type="number" name="length" defaultValue={0} min={0} step="0.1" /></label>
             </div>
-            <label>Image sharpening<input type="range" name="sharpness" min={0} max={100} defaultValue={30} /></label>
             <label className="check"><input type="checkbox" name="enhance" defaultChecked />Enhance audio</label>
             <label className="check"><input type="checkbox" name="fade" defaultChecked />Fade in and out</label>
           </details>
-          <button className="primary" disabled={busy}>{busy ? 'Recording…' : 'Create video →'}</button>
-          {busy && <button type="button" onClick={() => abort.current?.abort()}>Cancel</button>}
-          {busy && <progress value={progress} />}
-          <p role="status">{message}</p>
         </form>
       </Section>
-      <Section title="Preview" step={2}>
-        <div className="screen"><canvas ref={canvas} width={width} height={height} aria-label="Video preview" /></div>
+      <Section title="Arrange and create" step={2}>
+        <p className="hint">Drag the title, description or GIF to move it. Use the sliders to change its size.</p>
+        <div className="screen">
+          <canvas ref={canvas} width={width} height={height} aria-label="Video preview"
+            onPointerDown={grab} onPointerMove={move} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} />
+        </div>
+        <div className="sizes">
+          {ITEMS.map(([item, label]) => (
+            <label key={item}>{label} size
+              <input type="range" min={0.4} max={3} step={0.05} value={layout[item].size} disabled={busy || (item === 'gif' && !gif)}
+                onChange={(e) => change(item, { size: Number(e.target.value) })} />
+            </label>
+          ))}
+        </div>
+        <button type="button" className="small" disabled={busy} onClick={() => { setLayout(DEFAULT_LAYOUT); localStorage.removeItem('layout'); }}>Reset positions</button>
+        <div>
+          <button className="primary" form="maker" disabled={busy}>{busy ? 'Recording…' : 'Create video →'}</button>
+          {busy && <button type="button" onClick={() => abort.current?.abort()}>Cancel</button>}
+        </div>
+        {busy && <progress value={progress} />}
+        <p role="status">{message}</p>
         {children}
       </Section>
     </>

@@ -18,6 +18,8 @@ A website that turns audio, images and a logo into a music video, drafts the tit
 
 Home with login, Connect channel, a dashboard per channel, Create video, Upload (choose the channel there).
 
+Also added: live preview where the title, description and GIF can be dragged and resized; dark theme (default) with a light option; AI errors show Google's reason and fall back to a lighter model.
+
 ## Built (Next.js + TypeScript)
 
 - Google accounts with channels grouped under each
