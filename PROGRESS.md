@@ -14,6 +14,10 @@ A website that turns audio, images and a logo into a music video, drafts the tit
 - Only the owner uses it
 - Design: Swiss (International Typographic) Style, replacing the earlier blended look
 
+## Page structure (requested 27 December 2026)
+
+Home with login, Connect channel, a dashboard per channel, Create video, Upload (choose the channel there).
+
 ## Built (Next.js + TypeScript)
 
 - Google accounts with channels grouped under each

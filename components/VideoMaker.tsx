@@ -1,23 +1,24 @@
 'use client';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { prepareAudio } from '@/lib/audio';
 import { drawFrame, STYLES, type Style } from '@/lib/draw';
 import { loadGif, loadImage, loadVisual, type Visual } from '@/lib/media';
 import { recordVideo } from '@/lib/record';
 import { saveVideo } from '@/lib/storage';
 import Section from './Section';
+import type { Channel } from '@/lib/youtube';
 
 const LIBRARY = ['notes', 'equalizer', 'vinyl', 'heart', 'bell'];
 
 type Props = {
   title: string;
   onTitle: (value: string) => void;
-  channelPicture: RefObject<string>;
-  onSaved: () => void;
+  channels: Channel[];
+  onSaved: (id: number) => void;
   children: React.ReactNode;
 };
 
-export default function VideoMaker({ title, onTitle, channelPicture, onSaved, children }: Props) {
+export default function VideoMaker({ title, onTitle, channels, onSaved, children }: Props) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const abort = useRef<AbortController | null>(null);
   const [subtitle, setSubtitle] = useState('Ringtone');
@@ -62,8 +63,9 @@ export default function VideoMaker({ title, onTitle, channelPicture, onSaved, ch
       background = bgFile ? await loadVisual(bgFile, sharpness) : null;
       const logoFile = file('logo');
       let logo: Visual | null = logoFile ? await loadVisual(logoFile, sharpness) : null;
-      if (!logo && channelPicture.current) {
-        logo = await fetch(channelPicture.current)
+      const picture = String(form.get('channelLogo') ?? '');
+      if (!logo && picture) {
+        logo = await fetch(picture)
           .then((r) => r.blob())
           .then((b) => loadImage(URL.createObjectURL(b)))
           .catch(() => null);
@@ -82,8 +84,9 @@ export default function VideoMaker({ title, onTitle, channelPicture, onSaved, ch
       );
       const name = (title.trim() || 'video').replace(/[\\/:*?"<>|]+/g, ' ');
       const hours = Number(form.get('keep'));
-      await saveVideo({ id: Date.now(), name: `${name}.${extension}`, blob, expires: Date.now() + hours * 3_600_000 });
-      onSaved();
+      const id = Date.now();
+      await saveVideo({ id, name: `${name}.${extension}`, blob, expires: Date.now() + hours * 3_600_000 });
+      onSaved(id);
       setMessage('Done. Your video is under Saved videos.');
     } catch (error) {
       setMessage(`Could not create the video: ${error instanceof Error ? error.message : 'unknown error'}`);
@@ -95,7 +98,7 @@ export default function VideoMaker({ title, onTitle, channelPicture, onSaved, ch
 
   return (
     <>
-      <Section title="Audio and image" step={2}>
+      <Section title="Audio and image" step={1}>
         <form onSubmit={create}>
           <label>Audio<input type="file" name="audio" accept="audio/*" /></label>
           <label>Image (choose again to change it)<input type="file" name="background" accept="image/*,video/*" /></label>
@@ -116,7 +119,13 @@ export default function VideoMaker({ title, onTitle, channelPicture, onSaved, ch
           </div>
           <details>
             <summary>More options</summary>
-            <label>Logo (otherwise the channel picture)<input type="file" name="logo" accept="image/*" /></label>
+            <label>Logo<input type="file" name="logo" accept="image/*" /></label>
+            <label>Or use a channel picture
+              <select name="channelLogo" defaultValue="">
+                <option value="">None</option>
+                {channels.map((c) => <option key={c.id} value={c.picture}>{c.name}</option>)}
+              </select>
+            </label>
             <div className="row">
               <label>Built-in GIF
                 <select name="library" defaultValue="">
@@ -144,7 +153,7 @@ export default function VideoMaker({ title, onTitle, channelPicture, onSaved, ch
           <p role="status">{message}</p>
         </form>
       </Section>
-      <Section title="Preview" step={3}>
+      <Section title="Preview" step={2}>
         <div className="screen"><canvas ref={canvas} width={width} height={height} aria-label="Video preview" /></div>
         {children}
       </Section>
