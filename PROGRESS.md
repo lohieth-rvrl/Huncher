@@ -1,62 +1,46 @@
-# Hunchy POP Studio: progress so far
+# Hunchy POP Studio: progress
 
 Updated 27 December 2026
 
 ## Goal
 
-A website that turns audio, images and a logo into a music video, drafts the title and description, and posts it to a chosen YouTube channel. It starts with the owner and a small group.
+A website that turns audio, images and a logo into a music video, drafts the title and description, and posts it to a chosen YouTube channel. It is for the owner only.
 
-## Setup
+## Requirements (from the owner, 27 December 2026)
 
-| Item | Status |
-|---|---|
-| GitHub repo `lohieth-rvrl/Huncher` | Created |
-| Vercel project `huncher` | Linked to the repo |
-| Live address | https://huncher-git-main-lohieths-projects.vercel.app (branch preview) |
-| Supabase | Account connected, no project created |
-| Google Cloud (YouTube Data API, OAuth client) | Steps given, completion not confirmed |
+- Connect several Google accounts; add channels under each and list them
+- Choose a channel, add audio, one image (changeable) and a few words; AI writes the description
+- Create the video and post it as private or public
+- Only the owner uses it
+- Design: one blend of Neo-Brutalism, Retro/Y2K and Cyberpunk
 
-## Code
+## Built (Next.js + TypeScript)
 
-| File | What it does | On GitHub |
-|---|---|---|
-| `index.html` | Video maker | First version confirmed live; newer version still to upload |
-| `style.css` | New design | Still to upload |
-| `yt.js` | YouTube connection, posting, title drafts | Still to upload |
+- Google accounts with channels grouped under each
+- Blended design and a four-step screen
 
-### Built
+- Video maker: 16:9 and 9:16, five animations, clip selection, MP4 or WebM
+- Five original built-in GIFs, or upload your own
+- Image sharpening; audio clean-up, fades and volume levelling
+- Videos saved in the browser for 1 hour, 1 day or 7 days
+- Google sign-in with an approved email list, saved channels (Supabase)
+- YouTube posting with upload progress
+- AI drafts (Gemini) with templates in English, Hindi, Telugu and Tamil as backup
 
-- Upload audio, background image or video, logo and GIF
-- 16:9 and 9:16
-- Ring, bars and wave animations
-- Full song or a chosen clip
-- Volume boost
-- MP4 or WebM recording (depends on the browser)
-- Saved in the browser for 1 hour, 1 day or 7 days
-- Connect several YouTube channels; channel picture used as the logo
-- Title, description and tag templates in English, Hindi, Telugu and Tamil
-- Post to YouTube as Private, Unlisted or Public, with a rights checkbox
+## Tested
 
-### Testing
+- Build and type check pass.
+- In Chrome, local mode: video creation, download and template drafts.
+- Database access rules, on a local Postgres with a stand-in for Supabase sign-in.
 
-- `yt.js` passed a syntax check.
-- The first version of the page loads on Vercel.
-- Video creation and YouTube posting have **not** been tested in a browser.
+## Not tested yet
 
-## Still to do
+- Google sign-in, real Supabase, YouTube posting, AI drafts (all need your accounts).
 
-1. Upload the three files and test video creation.
-2. Add the live address to **Authorized JavaScript origins** in Google Cloud, then test posting.
-3. AI-written titles and descriptions (free model).
-4. Sign-in, approved email list and saved channels (Supabase).
-5. Built-in music GIF library.
-6. Image sharpening and better audio processing.
-7. Move to Next.js.
-8. Set up the main (production) address for the group.
+## Still to do (see README.md for steps)
 
-## Good to know
-
-- Recording runs in real time, so keep the tab visible.
-- Use Chrome on a computer.
-- The Google client secret is not needed by the current code. Never put it in the repo.
-- Only post audio and artwork you have the rights to.
+1. Create the Supabase project and run `supabase/schema.sql`.
+2. Finish the Google Cloud setup.
+3. Add environment variables in Vercel.
+4. Merge into `main` for the production address.
+5. Apply for the YouTube API audit so uploads can be public.
