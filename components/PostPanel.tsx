@@ -1,29 +1,53 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { useSession } from './Session';
+import Choice from './Choice';
 import Section from './Section';
+import { useSession } from './Session';
 import type { SavedVideo } from '@/lib/storage';
-import { LANGUAGES, templateDraft, type Language } from '@/lib/templates';
+import { buildDraft, LANGUAGES, type Draft, type Language, type Song } from '@/lib/templates';
 import { channelToken, upload, type Metadata } from '@/lib/youtube';
+
+const songName = (video?: SavedVideo) => video?.name.replace(/\.(mp4|webm)$/, '') ?? '';
+const EMPTY = { emoji: '🎵', composer: '', singers: '', lyrics: '' };
 
 export default function PostPanel({ videos }: { videos: SavedVideo[] }) {
   const { clientId, channels } = useSession();
   const [videoId, setVideoId] = useState(Number(useSearchParams().get('video')));
   const [channelId, setChannelId] = useState('');
-  const [songName, setSongName] = useState<string | null>(null);
-  const [notes, setNotes] = useState('');
-  const [language, setLanguage] = useState<Language>('English');
-  const [meta, setMeta] = useState<Metadata>({ title: '', description: '', tags: '', visibility: 'private' });
+  const [name, setName] = useState<string | null>(null);
+  const [language, setLanguage] = useState<Language>('Telugu');
+  const [credits, setCredits] = useState(EMPTY);
+  const [brand, setBrand] = useState('Hunchy POP');
+  const [email, setEmail] = useState('');
+  const [edits, setEdits] = useState<Partial<Draft>>({});
+  const [visibility, setVisibility] = useState<Metadata['visibility']>('private');
   const [rights, setRights] = useState(false);
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState('');
   const video = videos.find((v) => v.id === videoId) ?? videos[0];
   const channel = channels.find((c) => c.id === channelId);
-  const name = (songName ?? video?.name.replace(/\.(mp4|webm)$/, '') ?? '').trim();
-  const set = (patch: Partial<Metadata>) => setMeta((m) => ({ ...m, ...patch }));
+
+  const song: Song = { name: name ?? songName(video), language, brand, email, ...credits };
+  const meta: Metadata = { ...buildDraft(song), ...edits, visibility };
+
+  useEffect(() => {
+    setBrand(localStorage.getItem('brand') ?? 'Hunchy POP');
+    setEmail(localStorage.getItem('contact') ?? '');
+  }, []);
+
+  // A changed song detail rebuilds the text, so hand edits are dropped.
+  const credit = (patch: Partial<typeof EMPTY>) => { setCredits((c) => ({ ...c, ...patch })); setEdits({}); };
+
+  function pickVideo(id: number) {
+    setVideoId(id);
+    setName(null);
+    setCredits(EMPTY);
+    setEdits({});
+    setRights(false);
+  }
 
   async function task(fn: () => Promise<void>) {
     setBusy(true);
@@ -37,87 +61,79 @@ export default function PostPanel({ videos }: { videos: SavedVideo[] }) {
     }
   }
 
-  const write = () => task(async () => {
-    if (!name) return setMessage('Type the song name first.');
-    setMessage('Writing…');
+  const suggest = () => task(async () => {
+    if (!song.name.trim()) return setMessage('Type the song name first.');
+    setMessage('Looking up the song…');
     const response = await fetch('/api/draft', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name, notes, channel: channel?.name ?? '', language }),
-    }).catch(() => null);
-    if (response?.ok) {
-      set(await response.json());
-      setMessage('AI description ready. Check it and edit anything.');
-    } else {
-      set(templateDraft(name, channel?.name ?? '', language, notes.trim()));
-      const reason = response ? (await response.json().catch(() => ({}))).error : 'No connection.';
-      setMessage(`Used the standard template. ${reason ?? ''}`);
-    }
+      body: JSON.stringify({ name: song.name, language }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) return setMessage(data.error ?? 'AI is not available. Type the details yourself.');
+    credit({
+      emoji: data.emoji || credits.emoji,
+      composer: data.composer || credits.composer,
+      singers: data.singers || credits.singers,
+      lyrics: data.lyrics || credits.lyrics,
+    });
+    setMessage('Filled in by AI. It can be wrong, so check every name.');
   });
 
   const post = () => task(async () => {
     if (!channel) return setMessage('Choose a channel first.');
     if (!video || video.expires <= Date.now()) return setMessage('Create a video first.');
-    if (!meta.title.trim()) return setMessage('Add a title first.');
+    if (!song.name.trim() || !meta.title.trim()) return setMessage('Type the song name first.');
     if (!rights) return setMessage('Tick the rights box first.');
     const token = await channelToken(clientId, channel);
     setMessage(`Uploading ${video.name} to ${channel.name}…`);
     const result = await upload(token, video.blob, meta, setProgress);
-    const note = meta.visibility === 'public' ? ' If it shows as private, your Google project still needs YouTube\'s API audit.' : '';
+    const note = visibility === 'public' ? ' If it shows as private, your Google project still needs YouTube\'s API audit.' : '';
     setMessage(`Uploaded: https://youtu.be/${result.id}${note}`);
     setRights(false);
   });
 
   return (
-    <Section title="Upload" step={1}>
-      <div className="pair">
-        <label>Which channel?
-          <select value={channelId} onChange={(e) => setChannelId(e.target.value)}>
-            <option value="">Choose a channel</option>
-            {channels.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.account})</option>)}
-          </select>
-        </label>
-        <label>Video
-          <select value={video?.id ?? ''} onChange={(e) => { setVideoId(Number(e.target.value)); setSongName(null); }}>
-            {videos.length === 0 && <option value="">None yet</option>}
-            {videos.map((v) => <option key={v.id} value={v.id}>{v.name} ({new Date(v.id).toLocaleTimeString()})</option>)}
-          </select>
-        </label>
-      </div>
-      {channels.length === 0 && <p><Link href="/connect">Connect a channel first →</Link></p>}
-      {videos.length === 0 && <p><Link href="/create">Create a video first →</Link></p>}
-      <div className="pair">
-        <div>
-          <label>Song name<input value={songName ?? video?.name.replace(/\.(mp4|webm)$/, '') ?? ''} maxLength={80} onChange={(e) => setSongName(e.target.value)} /></label>
-          <label>A few words about this audio
-            <textarea rows={3} maxLength={600} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="e.g. soft flute love theme, good for a morning alarm" />
-          </label>
-          <label>Language
-            <select value={language} onChange={(e) => setLanguage(e.target.value as Language)}>
-              {LANGUAGES.map((l) => <option key={l}>{l}</option>)}
-            </select>
-          </label>
-          <button onClick={write} disabled={busy}>Write description with AI</button>
+    <>
+      <Section title="Channel and video" step={1}>
+        <Choice label="Which channel?" name="channel" value={channelId} onChange={setChannelId}
+          options={channels.map((c) => ({ value: c.id, label: c.name, note: c.account, image: c.picture }))} />
+        {channels.length === 0 && <p><Link href="/connect">Connect a channel first →</Link></p>}
+        <Choice label="Which video?" name="video" value={String(video?.id ?? '')} onChange={(v) => pickVideo(Number(v))}
+          options={videos.map((v) => ({ value: String(v.id), label: v.name, note: new Date(v.id).toLocaleTimeString() }))} />
+        {videos.length === 0 && <p><Link href="/plugins/audio-to-video">Create a video first →</Link></p>}
+      </Section>
+
+      <Section title="Song details" step={2}>
+        <label>Song name<input value={song.name} maxLength={80} onChange={(e) => { setName(e.target.value); setEdits({}); }} /></label>
+        <Choice label="Song language" name="language" value={language} onChange={(v) => { setLanguage(v as Language); setEdits({}); }}
+          options={LANGUAGES.map((l) => ({ value: l, label: l }))} />
+        <button onClick={suggest} disabled={busy}>✦ Fill details with AI</button>
+        <p role="status">{message}</p>
+        <div className="pair">
+          <label>Music<input value={credits.composer} maxLength={80} onChange={(e) => credit({ composer: e.target.value })} /></label>
+          <label>Singers<input value={credits.singers} maxLength={120} onChange={(e) => credit({ singers: e.target.value })} /></label>
+          <label>Lyrics<input value={credits.lyrics} maxLength={80} onChange={(e) => credit({ lyrics: e.target.value })} /></label>
+          <label>Emoji<input value={credits.emoji} maxLength={8} onChange={(e) => credit({ emoji: e.target.value })} /></label>
+          <label>Your brand<input value={brand} maxLength={40} onChange={(e) => { setBrand(e.target.value); setEdits({}); localStorage.setItem('brand', e.target.value); }} /></label>
+          <label>Contact email (shown publicly)<input type="email" value={email} maxLength={80} onChange={(e) => { setEmail(e.target.value); setEdits({}); localStorage.setItem('contact', e.target.value); }} /></label>
         </div>
-        <div>
-          <label>YouTube title<input value={meta.title} maxLength={100} onChange={(e) => set({ title: e.target.value })} /></label>
-          <label>Description<textarea rows={7} maxLength={4900} value={meta.description} onChange={(e) => set({ description: e.target.value })} /></label>
-          <label>Tags (comma separated)<input value={meta.tags} maxLength={450} onChange={(e) => set({ tags: e.target.value })} /></label>
-        </div>
-      </div>
-      <fieldset>
-        <legend>Who can see it</legend>
-        {(['private', 'public'] as const).map((v) => (
-          <label key={v} className={`toggle ${meta.visibility === v ? 'on' : ''}`}>
-            <input type="radio" name="visibility" checked={meta.visibility === v} onChange={() => set({ visibility: v })} />{v}
-          </label>
-        ))}
-      </fieldset>
-      <label className="check"><input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} />I have the rights to this audio and artwork</label>
-      <button className="primary" onClick={post} disabled={busy}>Post to YouTube →</button>
-      {progress > 0 && <progress value={progress} />}
-      <p role="status">{message}</p>
-      <p className="hint">YouTube keeps uploads private until your Google project passes its API audit.</p>
-    </Section>
+      </Section>
+
+      <Section title="Check and post" step={3}>
+        <p className="target">Posting to: <strong>{channel ? `${channel.name} (${channel.account})` : 'no channel chosen'}</strong></p>
+        <label>YouTube title<input value={meta.title} maxLength={100} onChange={(e) => setEdits((x) => ({ ...x, title: e.target.value }))} /></label>
+        <label>Description<textarea rows={16} maxLength={4900} value={meta.description} onChange={(e) => setEdits((x) => ({ ...x, description: e.target.value }))} /></label>
+        <label>Tags (comma separated)<input value={meta.tags} maxLength={450} onChange={(e) => setEdits((x) => ({ ...x, tags: e.target.value }))} /></label>
+        <Choice label="Who can see it" name="visibility" value={visibility} onChange={(v) => setVisibility(v as Metadata['visibility'])}
+          options={[{ value: 'private', label: 'Private' }, { value: 'public', label: 'Public' }]} />
+        <label className="check"><input type="checkbox" checked={rights} onChange={(e) => setRights(e.target.checked)} />I have the rights to this audio and artwork</label>
+        <p className="hint">This confirms you have permission to use them. It does not protect you from copyright claims.</p>
+        <button className="primary" onClick={post} disabled={busy}>Post to YouTube →</button>
+        {progress > 0 && <progress value={progress} />}
+        <p role="status">{message}</p>
+        <p className="hint">YouTube keeps uploads private until your Google project passes its API audit.</p>
+      </Section>
+    </>
   );
 }

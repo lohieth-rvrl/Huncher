@@ -6,8 +6,8 @@ Connect your Google accounts, add the channels under each, then turn an audio fi
 - **Home:** log in with Google, then see your connected channels.
 - **Connect channel:** add channels, one at a time (Google shares one per approval).
 - **Channel:** subscribers, views, last 28 days, latest videos, links to YouTube Studio.
-- **Create video:** audio and one image to video.
-- **Upload:** choose the channel, write the description with AI, post as private or public.
+- **Plugins:** tools such as Audio to video. Add one with a page under `app/plugins` and an entry in `lib/plugins.ts`.
+- **Upload:** choose the channel, fill song details (AI can suggest credits), check the text, post as private or public.
 
 **Stack:** Next.js (App Router) and TypeScript, Supabase (Google sign-in, approved list, saved channels), Vercel, Gemini (AI drafts). Videos are rendered in the browser and stored only there.
 

@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Section from './Section';
+import Choice from './Choice';
 import { prepareAudio } from '@/lib/audio';
 import { DEFAULT_LAYOUT, drawFrame, STYLES, type Box, type Item, type Layout, type Scene, type Style } from '@/lib/draw';
 import { loadGif, loadImage, loadVisual, type Gif, type Visual } from '@/lib/media';
@@ -9,8 +10,9 @@ import { saveVideo } from '@/lib/storage';
 import type { Channel } from '@/lib/youtube';
 
 const LIBRARY = ['notes', 'equalizer', 'vinyl', 'heart', 'bell'];
-const ITEMS: [Item, string][] = [['title', 'Title'], ['subtitle', 'Description'], ['gif', 'GIF']];
+const ITEMS: [Item, string][] = [['visual', 'Animation'], ['title', 'Title'], ['subtitle', 'Description'], ['gif', 'GIF']];
 const clamp = (n: number) => Math.min(1, Math.max(0, n));
+const cap = (v: string) => v[0].toUpperCase() + v.slice(1);
 
 type Props = {
   title: string;
@@ -35,6 +37,7 @@ export default function VideoMaker({ title, onTitle, channels, onSaved, children
   const [picture, setPicture] = useState('');
   const [gifFile, setGifFile] = useState<File | null>(null);
   const [library, setLibrary] = useState('');
+  const [keep, setKeep] = useState('24');
   const [background, setBackground] = useState<Visual | null>(null);
   const [logo, setLogo] = useState<Visual | null>(null);
   const [gif, setGif] = useState<Gif | null>(null);
@@ -52,7 +55,7 @@ export default function VideoMaker({ title, onTitle, channels, onSaved, children
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('layout') || 'null');
-      if (saved?.title && saved.subtitle && saved.gif) setLayout(saved);
+      if (saved) setLayout({ ...DEFAULT_LAYOUT, ...saved });
     } catch { /* keep the default positions */ }
   }, []);
 
@@ -128,7 +131,7 @@ export default function VideoMaker({ title, onTitle, channels, onSaved, children
     if (busy) return;
     const p = point(event);
     const x = p.x * width, y = p.y * height, pad = 20;
-    const item = (['gif', 'subtitle', 'title'] as Item[]).find((name) => {
+    const item = (['gif', 'subtitle', 'title', 'visual'] as Item[]).find((name) => {
       const b = boxes.current[name];
       return b && x >= b.x - pad && x <= b.x + b.w + pad && y >= b.y - pad && y <= b.y + b.h + pad;
     });
@@ -168,7 +171,7 @@ export default function VideoMaker({ title, onTitle, channels, onSaved, children
         abort.current.signal,
       );
       const name = (title.trim() || 'video').replace(/[\\/:*?"<>|]+/g, ' ');
-      const hours = Number(form.get('keep'));
+      const hours = Number(keep);
       const id = Date.now();
       await saveVideo({ id, name: `${name}.${extension}`, blob, expires: id + hours * 3_600_000 });
       onSaved(id);
@@ -188,42 +191,22 @@ export default function VideoMaker({ title, onTitle, channels, onSaved, children
           <label>Image (choose again to change it)<input type="file" accept="image/*,video/*" onChange={(e) => setBgFile(e.target.files?.[0] ?? null)} /></label>
           <label>Title on the video<input value={title} maxLength={80} onChange={(e) => onTitle(e.target.value)} /></label>
           <label>Description on the video<textarea rows={2} maxLength={200} value={subtitle} onChange={(e) => setSubtitle(e.target.value)} /></label>
-          <div className="row">
-            <label>Shape
-              <select value={shape} onChange={(e) => setShape(e.target.value)}>
-                <option value="1920x1080">Horizontal 16:9</option>
-                <option value="1080x1920">Vertical 9:16</option>
-              </select>
-            </label>
-            <label>Animation
-              <select value={style} onChange={(e) => setStyle(e.target.value as Style)}>
-                {STYLES.map((s) => <option key={s}>{s}</option>)}
-              </select>
-            </label>
-            <label>Built-in GIF
-              <select value={library} onChange={(e) => setLibrary(e.target.value)}>
-                <option value="">None</option>
-                {LIBRARY.map((n) => <option key={n} value={n}>{n}</option>)}
-              </select>
-            </label>
-            <label>Or your GIF<input type="file" accept="image/gif" onChange={(e) => setGifFile(e.target.files?.[0] ?? null)} /></label>
-          </div>
+          <Choice label="Shape" name="shape" value={shape} onChange={setShape}
+            options={[{ value: '1920x1080', label: 'Horizontal 16:9' }, { value: '1080x1920', label: 'Vertical 9:16' }]} />
+          <Choice label="Animation" name="animation" value={style} onChange={(v) => setStyle(v as Style)}
+            options={STYLES.map((v) => ({ value: v, label: cap(v) }))} />
+          <Choice label="GIF" name="library" value={library} onChange={setLibrary}
+            options={[{ value: '', label: 'None' }, ...LIBRARY.map((v) => ({ value: v, label: cap(v), image: `/gifs/${v}.gif` }))]} />
+          <label>Or your own GIF<input type="file" accept="image/gif" onChange={(e) => setGifFile(e.target.files?.[0] ?? null)} /></label>
           <details>
             <summary>More options</summary>
             <label>Logo<input type="file" accept="image/*" onChange={(e) => setLogoFile(e.target.files?.[0] ?? null)} /></label>
             <div className="row">
-              <label>Or use a channel picture
-                <select value={picture} onChange={(e) => setPicture(e.target.value)}>
-                  <option value="">None</option>
-                  {channels.map((c) => <option key={c.id} value={c.picture}>{c.name}</option>)}
-                </select>
-              </label>
+              <Choice label="Or use a channel picture" name="picture" value={picture} onChange={setPicture}
+                options={[{ value: '', label: 'None' }, ...channels.map((c) => ({ value: c.picture, label: c.name, image: c.picture }))]} />
               <label>Animation colour<input type="color" value={color} onChange={(e) => setColor(e.target.value)} /></label>
-              <label>Keep video for
-                <select name="keep" defaultValue="24">
-                  <option value="1">1 hour</option><option value="24">1 day</option><option value="168">7 days</option>
-                </select>
-              </label>
+              <Choice label="Keep video for" name="keep" value={keep} onChange={setKeep}
+                options={[{ value: '1', label: '1 hour' }, { value: '24', label: '1 day' }, { value: '168', label: '7 days' }]} />
               <label>Image sharpening<input type="range" min={0} max={100} value={sharpness} onChange={(e) => setSharpness(Number(e.target.value))} /></label>
               <label>Start (seconds)<input type="number" name="start" defaultValue={0} min={0} step="0.1" /></label>
               <label>Length (0 = full)<input type="number" name="length" defaultValue={0} min={0} step="0.1" /></label>
@@ -234,7 +217,7 @@ export default function VideoMaker({ title, onTitle, channels, onSaved, children
         </form>
       </Section>
       <Section title="Arrange and create" step={2}>
-        <p className="hint">Drag the title, description or GIF to move it. Use the sliders to change its size.</p>
+        <p className="hint">Drag the animation, title, description or GIF to move it. Use the sliders to change its size.</p>
         <div className="screen">
           <canvas ref={canvas} width={width} height={height} aria-label="Video preview"
             onPointerDown={grab} onPointerMove={move} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} />

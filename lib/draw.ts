@@ -5,13 +5,14 @@ export type Style = (typeof STYLES)[number];
 
 /** x and y are the centre of an item as fractions of the frame; size is a multiplier. */
 export type Place = { x: number; y: number; size: number };
-export type Item = 'title' | 'subtitle' | 'gif';
+export type Item = 'title' | 'subtitle' | 'gif' | 'visual';
 export type Layout = Record<Item, Place>;
 export type Box = { x: number; y: number; w: number; h: number };
 export const DEFAULT_LAYOUT: Layout = {
   title: { x: 0.5, y: 0.8, size: 1 },
   subtitle: { x: 0.5, y: 0.89, size: 1 },
   gif: { x: 0.86, y: 0.2, size: 1 },
+  visual: { x: 0.5, y: 0.42, size: 1 }, // the animation and logo
 };
 
 export type Scene = {
@@ -45,6 +46,23 @@ export function drawFrame(g: CanvasRenderingContext2D, scene: Scene, levels: Uin
   if (scene.background) cover(g, scene.background, W, H);
   g.fillStyle = 'rgba(0,0,0,.35)';
   g.fillRect(0, 0, W, H);
+
+  // The animation and logo move and grow together, each around its own centre.
+  const v = scene.layout.visual;
+  const dx = (v.x - 0.5) * W, dy = (v.y - 0.42) * H;
+  const anchorY = scene.style === 'ring' ? cy : scene.style === 'bars' ? H * 0.72 : H * 0.68;
+  const around = (y: number) => {
+    g.translate(cx + dx, y + dy);
+    g.scale(v.size, v.size);
+    g.translate(-cx, -y);
+  };
+  if (scene.style !== 'particles') {
+    const w = scene.style === 'ring' ? R * 3.5 : W * 0.86;
+    const h = scene.style === 'ring' ? R * 3.5 : H * 0.2;
+    boxes.visual = { x: cx + dx - (w * v.size) / 2, y: anchorY + dy - (h * v.size) / 2, w: w * v.size, h: h * v.size };
+  }
+  g.save();
+  if (scene.style !== 'particles') around(anchorY);
 
   g.strokeStyle = g.fillStyle = scene.color;
   g.lineWidth = 6;
@@ -80,14 +98,17 @@ export function drawFrame(g: CanvasRenderingContext2D, scene: Scene, levels: Uin
       const x = (((i * 0.618) % 1) * W + Math.sin(t + i) * 20);
       const y = H - ((((i * 0.377) % 1) * H + t * (30 + (i % 7) * 12)) % H);
       g.beginPath();
-      g.arc(x, y, 3 + v * 14, 0, 7);
+      g.arc(x, y, (3 + v * 14) * scene.layout.visual.size, 0, 7);
       g.fill();
     }
   }
 
+  g.restore();
+
   if (scene.logo) {
     const r = R * (1 + bass * 0.06);
     g.save();
+    around(cy);
     g.beginPath();
     g.arc(cx, cy, r, 0, 7);
     g.clip();
@@ -95,6 +116,7 @@ export function drawFrame(g: CanvasRenderingContext2D, scene: Scene, levels: Uin
     cover(g, scene.logo, 2 * r, 2 * r);
     g.restore();
   }
+  if (scene.logo) boxes.visual ??= { x: cx + dx - R * v.size, y: cy + dy - R * v.size, w: 2 * R * v.size, h: 2 * R * v.size };
   if (scene.gif) {
     const at = t % scene.gif.total;
     const frame = scene.gif.frames.find((f) => f.end > at) ?? scene.gif.frames[0];

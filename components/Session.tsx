@@ -71,7 +71,7 @@ export function SessionProvider({ user, approved, children }: { user: string | n
     location.assign('/');
   };
 
-  const links = [['/', 'Home'], ['/connect', 'Connect channel'], ['/create', 'Create video'], ['/post', 'Upload']];
+  const links = [['/', 'Home'], ['/connect', 'Connect channel'], ['/plugins', 'Plugins'], ['/post', 'Upload']];
   const blocked = hasSupabase && user && !approved;
 
   return (
@@ -80,7 +80,7 @@ export function SessionProvider({ user, approved, children }: { user: string | n
       {email && !blocked && (
         <nav>
           <Link href="/" className="brand">Huncher.</Link>
-          {links.map(([href, label]) => <Link key={href} href={href} aria-current={path === href ? 'page' : undefined}>{label}</Link>)}
+          {links.map(([href, label]) => <Link key={href} href={href} aria-current={path === href || (href !== '/' && path.startsWith(`${href}/`)) ? 'page' : undefined}>{label}</Link>)}
           <div className="who"><span>{email}</span><button onClick={logout}>Log out</button></div>
         </nav>
       )}
@@ -96,7 +96,7 @@ export function SessionProvider({ user, approved, children }: { user: string | n
         <p className="center">Loading…</p>
       ) : !email && path !== '/' && path !== '/login' ? (
         <main className="center"><div className="panel"><h1 className="small-title">Log in first</h1><Link className="button" href="/">Go to the home page</Link></div></main>
-      ) : children}
+      ) : <div className="page" key={path}>{children}</div>}
     </Context.Provider>
   );
 }

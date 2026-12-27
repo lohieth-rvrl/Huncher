@@ -1,4 +1,7 @@
 export default {
+  async redirects() {
+    return [{ source: '/create', destination: '/plugins/audio-to-video', permanent: false }];
+  },
   async headers() {
     return [{ source: '/(.*)', headers: [
       { key: 'X-Content-Type-Options', value: 'nosniff' },

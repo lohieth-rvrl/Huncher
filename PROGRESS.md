@@ -16,7 +16,9 @@ A website that turns audio, images and a logo into a music video, drafts the tit
 
 ## Page structure (requested 27 December 2026)
 
-Home with login, Connect channel, a dashboard per channel, Create video, Upload (choose the channel there).
+Home with login, Connect channel, a dashboard per channel, Plugins (Audio to video is the first), Upload.
+
+Upload builds the title and description in the owner's ringtone format from song details; AI can suggest credits. To add a plugin: a page under app/plugins and an entry in lib/plugins.ts.
 
 Also added: live preview where the title, description and GIF can be dragged and resized; dark theme (default) with a light option; AI errors show Google's reason and fall back to a lighter model.
 
