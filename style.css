@@ -1,0 +1,8 @@
+body{background:radial-gradient(circle at 20% 0,#2a1a3d,#0c0b12 60%) fixed;line-height:1.4}
+main{max-width:1200px;margin:auto;align-items:flex-start}
+section,.card{background:#17151f;border:1px solid #2d2a3a;border-radius:16px;padding:20px}
+h1{margin:0 0 12px;color:#ffd60a}h2,h3{margin:12px 0 8px}
+input,select,textarea{font:inherit;width:100%;box-sizing:border-box;background:#0f0e15;color:#eee;border:1px solid #3a3650;border-radius:8px;padding:9px}
+button{padding:11px}button:hover{filter:brightness(1.1)}button:disabled{opacity:.5;cursor:wait}
+.card{margin-top:16px}canvas{width:auto;border-radius:12px;display:block;margin:auto}
+#saved video{width:100%;border-radius:12px;margin-top:12px}

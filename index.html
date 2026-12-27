@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hunchy POP Studio</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#111;color:#eee}
+main{display:flex;flex-wrap:wrap;gap:24px;padding:24px}
+section{flex:1 1 300px;max-width:380px}
+label{display:block;margin:10px 0 4px}
+input,select,button{font:inherit;width:100%;box-sizing:border-box;padding:6px}
+button{margin-top:12px;background:#ffd60a;border:0;border-radius:8px;font-weight:700;cursor:pointer}
+canvas,video{max-width:100%;max-height:70vh;background:#000}
+#out{flex:2 1 480px}
+</style><link rel="stylesheet" href="style.css"><script src="https://accounts.google.com/gsi/client" async></script></head><body><main>
+<section>
+<h1>Hunchy POP Studio</h1>
+<label>Audio<input type="file" id="audio" accept="audio/*"></label>
+<label>Background image or video<input type="file" id="bg" accept="image/*,video/*"></label>
+<label>Logo (optional)<input type="file" id="logo" accept="image/*"></label>
+<label>GIF (optional)<input type="file" id="gif" accept="image/gif"></label>
+<label>Title<input id="t1"></label><label>Second line<input id="t2" value="Ringtone"></label>
+<label>Shape<select id="shape"><option value="1920x1080">Horizontal 16:9</option><option value="1080x1920">Vertical 9:16</option></select></label>
+<label>Animation<select id="style"><option>ring</option><option>bars</option><option>wave</option></select></label>
+<label>Start (seconds)<input type="number" id="start" value="0" min="0"></label>
+<label>Length in seconds (0 = full)<input type="number" id="len" value="0" min="0"></label>
+<label>Keep video for<select id="keep"><option value="1">1 hour</option><option value="24" selected>1 day</option><option value="168">7 days</option></select></label>
+<button id="go">Create video</button><p id="msg" role="status"></p>
+</section>
+<section id="out"><canvas id="c" width="1920" height="1080"></canvas><h2>Saved videos</h2><div id="saved"></div></section>
+</main>
+<script>
+const $=id=>document.getElementById(id),c=$('c'),g=c.getContext('2d'),file=id=>$(id).files[0];
+function db(mode,fn){return new Promise((ok,no)=>{const o=indexedDB.open('studio',1);
+o.onupgradeneeded=()=>o.result.createObjectStore('v',{keyPath:'id'});o.onerror=()=>no(o.error);
+o.onsuccess=()=>{const t=o.result.transaction('v',mode),r=fn(t.objectStore('v'));t.oncomplete=()=>ok(r.result);t.onerror=()=>no(t.error)}})}
+async function list(){const all=await db('readonly',s=>s.getAll());$('saved').replaceChildren();
+for(const v of all){if(v.expires<Date.now()){await db('readwrite',s=>s.delete(v.id));continue}
+const url=URL.createObjectURL(v.blob),p=document.createElement('video'),a=document.createElement('a');
+p.src=url;p.controls=true;a.href=url;a.download=v.name;a.textContent='Download '+v.name;a.style.cssText='display:block;color:#ffd60a;margin-bottom:16px';
+$('saved').append(p,a)}}
+list();
+async function media(f){if(!f)return null;const url=URL.createObjectURL(f);
+if(f.type.startsWith('video')){const v=document.createElement('video');v.src=url;v.muted=v.loop=true;await v.play();return v}
+const i=new Image();i.src=url;await i.decode();return i}
+async function gifFrames(f){if(!f||!window.ImageDecoder)return null;
+const d=new ImageDecoder({data:await f.arrayBuffer(),type:'image/gif'});await d.tracks.ready;await d.completed;
+const out=[];let total=0;for(let i=0;i<d.tracks.selectedTrack.frameCount;i++){const {image}=await d.decode({frameIndex:i});total+=(image.duration||1e5)/1e6;out.push({image,end:total})}
+return {out,total}}
+function cover(m,w,h){const mw=m.videoWidth||m.width,mh=m.videoHeight||m.height,s=Math.max(w/mw,h/mh);g.drawImage(m,(w-mw*s)/2,(h-mh*s)/2,mw*s,mh*s)}
+$('go').onclick=async()=>{
+if(!file('audio'))return $('msg').textContent='Choose an audio file first.';
+$('go').disabled=true;
+try{
+const ac=new AudioContext(),buf=await ac.decodeAudioData(await file('audio').arrayBuffer());
+const start=Math.min(+$('start').value,buf.duration-1),dur=Math.min(+$('len').value||buf.duration,buf.duration-start);
+const [bg,logo,gif]=[await media(file('bg')),await media(file('logo'))||window.channelLogo,await gifFrames(file('gif'))];
+[c.width,c.height]=$('shape').value.split('x').map(Number);
+const W=c.width,H=c.height,R=Math.min(W,H)*.17,cx=W/2,cy=H*.42,style=$('style').value;
+let peak=0;for(const s of buf.getChannelData(0))peak=Math.max(peak,Math.abs(s));
+const src=ac.createBufferSource(),gain=ac.createGain(),an=ac.createAnalyser(),dest=ac.createMediaStreamDestination();
+src.buffer=buf;gain.gain.value=Math.min(.95/(peak||1),4);an.fftSize=512;
+src.connect(gain).connect(an);an.connect(dest);an.connect(ac.destination);
+const data=new Uint8Array(an.frequencyBinCount);
+const type=['video/mp4;codecs=avc1,mp4a.40.2','video/mp4','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+const stream=c.captureStream(30);stream.addTrack(dest.stream.getAudioTracks()[0]);
+const rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:8e6,audioBitsPerSecond:192000}),chunks=[];
+let t0;
+function draw(){const t=ac.currentTime-t0;an.getByteFrequencyData(data);
+g.fillStyle='#14080c';g.fillRect(0,0,W,H);if(bg)cover(bg,W,H);
+g.fillStyle='rgba(0,0,0,.35)';g.fillRect(0,0,W,H);
+g.strokeStyle='#ffe9b0';g.lineWidth=6;g.beginPath();
+for(let i=0;i<90;i++){const v=data[i*2]/255;
+if(style==='ring')for(const side of[1,-1]){const a=-Math.PI/2+side*(i+.5)/90*Math.PI,r=R*1.12,e=r+4+v*R*.6;g.moveTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r);g.lineTo(cx+Math.cos(a)*e,cy+Math.sin(a)*e)}
+else{const x=W*.05+i*W*.01,y=H*.68;if(style==='bars'){g.moveTo(x,y);g.lineTo(x,y-4-v*H*.18)}else g[i?'lineTo':'moveTo'](x,y-v*H*.15*(i%2?1:-1))}}
+g.stroke();
+if(logo){g.save();g.beginPath();g.arc(cx,cy,R,0,7);g.clip();g.translate(cx-R,cy-R);cover(logo,2*R,2*R);g.restore()}
+if(gif){const f=gif.out.find(f=>f.end>t%gif.total)||gif.out[0],s=R*1.2;g.drawImage(f.image,W-s-40,40,s,s*f.image.displayHeight/f.image.displayWidth)}
+g.fillStyle='#fff';g.textAlign='center';g.font='800 '+W*.055+'px system-ui';g.fillText($('t1').value,cx,H*.82,W*.9);
+g.font='500 '+W*.035+'px system-ui';g.fillText($('t2').value,cx,H*.82+W*.055,W*.9);
+$('msg').textContent='Recording '+Math.max(0,t).toFixed(0)+' / '+dur.toFixed(0)+' s. Keep this tab open and visible.'}
+rec.ondataavailable=e=>chunks.push(e.data);
+const done=new Promise(ok=>rec.onstop=ok);
+await ac.resume();t0=ac.currentTime;draw();rec.start(1000);src.start(0,start,dur);
+const timer=setInterval(draw,33);
+src.onended=()=>{clearInterval(timer);rec.stop()};
+await done;ac.close();
+const ext=type.includes('mp4')?'mp4':'webm';
+await db('readwrite',s=>s.put({id:Date.now(),name:($('t1').value||'video')+'.'+ext,blob:new Blob(chunks,{type}),expires:Date.now()+$('keep').value*36e5}));
+await list();$('msg').textContent='Done. Your video is under Saved videos.';
+}catch(e){$('msg').textContent='Could not create the video: '+e.message}
+$('go').disabled=false};
+</script><script src="yt.js"></script></body></html>
