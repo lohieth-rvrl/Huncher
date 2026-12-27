@@ -4,14 +4,15 @@ import { useEffect, useState } from 'react';
 export default function ThemeToggle() {
   const [theme, setTheme] = useState('dark');
   useEffect(() => setTheme(document.documentElement.dataset.theme || 'dark'), []);
-  const next = theme === 'dark' ? 'light' : 'dark';
   return (
-    <button className="small theme" onClick={() => {
-      document.documentElement.dataset.theme = next;
-      localStorage.setItem('theme', next);
-      setTheme(next);
-    }}>
-      {next === 'light' ? 'Light' : 'Dark'} theme
+    <button className="switch" role="switch" aria-checked={theme === 'dark'} aria-label="Dark theme" title="Dark theme on or off"
+      onClick={() => {
+        const next = theme === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = next;
+        localStorage.setItem('theme', next);
+        setTheme(next);
+      }}>
+      <span aria-hidden="true">☀</span><span aria-hidden="true">☾</span><i />
     </button>
   );
 }
