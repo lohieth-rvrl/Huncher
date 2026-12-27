@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Section from '@/components/Section';
+import { reason, useNotify } from '@/components/Dialog';
 import { useSession } from '@/components/Session';
 import { saveAccount, saveChannel } from '@/lib/channels';
 import { GOOGLE_CLIENT_ID } from '@/lib/env';
@@ -11,17 +12,16 @@ export default function Connect() {
   const { signedIn, clientId, setClientId, accounts, reload } = useSession();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const notify = useNotify();
   const [origin, setOrigin] = useState('');
   useEffect(() => setOrigin(window.location.origin), []);
 
   async function task(fn: () => Promise<void>) {
     setBusy(true);
-    setMessage('');
     try {
       await fn();
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Something went wrong.');
+      notify({ kind: 'error', title: 'Could not connect', message: reason(error) });
     } finally {
       setBusy(false);
     }
@@ -34,6 +34,7 @@ export default function Connect() {
     rememberToken(channel.id, token);
     await reload();
     router.push(`/channel/${channel.id}`);
+    notify({ kind: 'success', title: 'Channel connected', message: `${channel.name} is ready.` });
   });
 
   return (
@@ -50,11 +51,15 @@ export default function Connect() {
           </div>
         ))}
         <p>
-          <button disabled={busy} onClick={() => task(async () => { await saveAccount(signedIn, await pickAccount(clientId)); await reload(); })}>
+          <button disabled={busy} onClick={() => task(async () => {
+            const email = await pickAccount(clientId);
+            await saveAccount(signedIn, email);
+            await reload();
+            notify({ kind: 'success', title: 'Account added', message: email });
+          })}>
             + Add another Google account
           </button>
         </p>
-        <p role="status">{message}</p>
         <details>
           <summary>Having trouble connecting?</summary>
           <ol>

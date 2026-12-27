@@ -13,7 +13,7 @@ declare global { interface Window { google?: GoogleSdk } }
 
 const YOUTUBE_SCOPES = 'https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.readonly https://www.googleapis.com/auth/yt-analytics.readonly';
 
-/** Opens Google's account chooser. The short-lived token stays in memory only. */
+/** Opens Google's account chooser and returns a short-lived token. */
 function requestToken(clientId: string, scope: string, hint?: string): Promise<string> {
   return new Promise((resolve, reject) => {
     if (!clientId) return reject(new Error('Add your Google Client ID first.'));
@@ -35,14 +35,19 @@ function requestToken(clientId: string, scope: string, hint?: string): Promise<s
 
 export const youtubeToken = (clientId: string, account: string) => requestToken(clientId, YOUTUBE_SCOPES, account);
 
-// Tokens live for an hour. Keeping them in memory avoids a Google window on every page change.
-const tokens = new Map<string, { token: string; expires: number }>();
-export const rememberToken = (channelId: string, token: string) => tokens.set(channelId, { token, expires: Date.now() + 50 * 60_000 });
-export const rememberedToken = (channelId: string) => {
-  const entry = tokens.get(channelId);
-  return entry && entry.expires > Date.now() ? entry.token : null;
+// Tokens live for an hour. Keeping one for this tab avoids a Google window on every upload.
+const KEY = 'yt:';
+export const rememberToken = (channelId: string, token: string) =>
+  sessionStorage.setItem(KEY + channelId, JSON.stringify({ token, expires: Date.now() + 50 * 60_000 }));
+export const rememberedToken = (channelId: string): string | null => {
+  try {
+    const entry = JSON.parse(sessionStorage.getItem(KEY + channelId) ?? 'null');
+    return entry && entry.expires > Date.now() ? entry.token : null;
+  } catch {
+    return null;
+  }
 };
-export const forgetTokens = () => tokens.clear();
+export const forgetTokens = () => Object.keys(sessionStorage).filter((k) => k.startsWith(KEY)).forEach((k) => sessionStorage.removeItem(k));
 
 /** A token that is confirmed to belong to this channel. Call directly from a click. */
 export async function channelToken(clientId: string, channel: Channel): Promise<string> {

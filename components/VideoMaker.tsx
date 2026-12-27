@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import Section from './Section';
+import { reason, useNotify } from './Dialog';
 import Choice from './Choice';
 import { prepareAudio } from '@/lib/audio';
 import { DEFAULT_LAYOUT, drawFrame, STYLES, type Box, type Item, type Layout, type Scene, type Style } from '@/lib/draw';
@@ -45,6 +46,8 @@ export default function VideoMaker({ title, onTitle, channels, onSaved, children
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(0);
   const [message, setMessage] = useState('');
+  const notify = useNotify();
+  const fail = (title: string, text?: string) => notify({ kind: 'error', title, message: text });
   const [width, height] = shape.split('x').map(Number);
 
   // The scene is read through a ref so that dragging is smooth, also while the preview animates.
@@ -78,7 +81,7 @@ export default function VideoMaker({ title, onTitle, channels, onSaved, children
         if (live) setBackground(visual);
         else video?.pause();
       })
-      .catch(() => live && setMessage('That image or video could not be opened.'));
+      .catch(() => live && fail('That image or video could not be opened'));
     return () => { live = false; video?.pause(); };
   }, [bgFile, sharpness]);
 
@@ -100,9 +103,9 @@ export default function VideoMaker({ title, onTitle, channels, onSaved, children
       const next = data ? await loadGif(data) : null;
       if (!live) return;
       setGif(next);
-      if (data && !next) setMessage('This browser cannot animate GIFs. Use Chrome on a computer.');
+      if (data && !next) fail('This browser cannot animate GIFs', 'Use Chrome on a computer.');
     };
-    load().catch(() => live && setMessage('That GIF could not be opened.'));
+    load().catch(() => live && fail('That GIF could not be opened'));
     return () => { live = false; };
   }, [gifFile, library]);
 
@@ -150,7 +153,7 @@ export default function VideoMaker({ title, onTitle, channels, onSaved, children
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     const audioFile = form.get('audio');
-    if (!(audioFile instanceof File) || audioFile.size === 0) return setMessage('Choose an audio file first.');
+    if (!(audioFile instanceof File) || audioFile.size === 0) return fail('Choose an audio file first');
     setBusy(true);
     setProgress(0);
     setMessage('Preparing audio…');
@@ -175,9 +178,11 @@ export default function VideoMaker({ title, onTitle, channels, onSaved, children
       const id = Date.now();
       await saveVideo({ id, name: `${name}.${extension}`, blob, expires: id + hours * 3_600_000 });
       onSaved(id);
-      setMessage('Done. Your video is under Saved videos.');
+      setMessage('');
+      notify({ kind: 'success', title: 'Video created', message: `${name} is under Saved videos.`, action: { label: 'Upload to a channel →', href: `/post?video=${id}` } });
     } catch (error) {
-      setMessage(`Could not create the video: ${error instanceof Error ? error.message : 'unknown error'}`);
+      setMessage('');
+      fail('Could not create the video', reason(error));
     } finally {
       setBusy(false);
     }

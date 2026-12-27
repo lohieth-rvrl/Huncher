@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { useEffect } from 'react';
+import { reason, useNotify } from '@/components/Dialog';
 import Link from 'next/link';
 import Section from '@/components/Section';
 import { useSession } from '@/components/Session';
@@ -8,8 +9,9 @@ import { GOOGLE_CLIENT_ID, hasSupabase } from '@/lib/env';
 
 export default function Home() {
   const { email, signedIn, clientId, setClientId, accounts, channels, reload, login, error } = useSession();
-  const [message, setMessage] = useState('');
-  const run = (fn: () => Promise<void>) => fn().catch((e) => setMessage(e.message));
+  const notify = useNotify();
+  const run = (fn: () => Promise<void>) => fn().catch((e) => notify({ kind: 'error', title: 'Something went wrong', message: reason(e) }));
+  useEffect(() => { if (error) notify({ kind: 'error', title: 'Could not load your channels', message: error }); }, [error, notify]);
 
   if (!email) {
     return (
@@ -22,7 +24,6 @@ export default function Home() {
           </label>
         )}
         <button className="primary" onClick={() => run(login)}>Log in with Google →</button>
-        <p className="hint" role="status">{message}</p>
       </header>
     );
   }
@@ -59,7 +60,6 @@ export default function Home() {
         })}
         <p><Link className="button" href="/connect">+ Connect a channel</Link></p>
         <p className="hint">Google shares one channel at a time, so connect each of your channels once.</p>
-        <p role="status">{message || error}</p>
       </Section>
     </main>
   );

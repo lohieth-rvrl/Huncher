@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import Section from '@/components/Section';
+import { reason, useNotify } from '@/components/Dialog';
 import { useSession } from '@/components/Session';
 import { loadDashboard, type Dashboard } from '@/lib/dashboard';
 import { channelToken, rememberedToken } from '@/lib/youtube';
@@ -15,20 +16,19 @@ export default function ChannelPage() {
   const channel = channels.find((c) => c.id === id);
   const [data, setData] = useState<Dashboard | null>(null);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const notify = useNotify();
 
   const load = useCallback(async () => {
     if (!channel) return;
     setBusy(true);
-    setMessage('');
     try {
       setData(await loadDashboard(await channelToken(clientId, channel)));
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Could not load the channel.');
+      notify({ kind: 'error', title: 'Could not load the channel', message: reason(error) });
     } finally {
       setBusy(false);
     }
-  }, [channel, clientId]);
+  }, [channel, clientId, notify]);
 
   useEffect(() => {
     setData(null);
@@ -48,7 +48,6 @@ export default function ChannelPage() {
         <p>Connected through {channel.account}</p>
         <button onClick={load} disabled={busy}>{busy ? 'Loading…' : data ? 'Refresh' : 'Load channel data →'}</button>
         <a className="button" href={`https://studio.youtube.com/channel/${channel.id}`} target="_blank" rel="noreferrer">Open YouTube Studio</a>
-        <p role="status">{message}</p>
         {data && (
           <>
             <dl className="stats">
